@@ -1,0 +1,92 @@
+@extends('layouts.app')
+
+@section('title', 'Shift - Nara POS')
+
+@section('content')
+    <div>
+        <h1 class="font-display text-[28px] font-semibold text-espresso">Shift</h1>
+        <p class="mt-1 text-sm text-ink-soft">Buka dan tutup shift dengan rekap kas otomatis.</p>
+    </div>
+
+    <div class="mt-5 grid gap-4 lg:grid-cols-2">
+        <div class="card p-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-semibold text-espresso">Shift aktif</h2>
+                @if ($active)
+                    <span class="badge badge-success"><x-icon name="check" :size="13" /> Berjalan</span>
+                @else
+                    <span class="badge badge-warning"><x-icon name="clock" :size="13" /> Belum dibuka</span>
+                @endif
+            </div>
+
+            @if ($active)
+                <div class="mt-4 space-y-2 rounded-lg bg-ivory p-3 text-sm">
+                    <div class="flex justify-between"><span class="text-ink-soft">Kasir</span><span class="font-medium">{{ auth()->user()->name }}</span></div>
+                    <div class="flex justify-between"><span class="text-ink-soft">Dibuka</span><span class="tnum">{{ $active->opened_at->format('d/m/Y H:i') }}</span></div>
+                    <div class="flex justify-between"><span class="text-ink-soft">Modal awal</span><span class="tnum">Rp{{ number_format($active->opening_cash, 0, ',', '.') }}</span></div>
+                    <div class="flex justify-between"><span class="text-ink-soft">Tunai masuk</span><span class="tnum">Rp{{ number_format($cashIn, 0, ',', '.') }}</span></div>
+                    <div class="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Kas seharusnya</span><span class="tnum">Rp{{ number_format($active->opening_cash + $cashIn, 0, ',', '.') }}</span></div>
+                </div>
+
+                <form method="POST" action="{{ route('shift.close') }}" class="mt-4 space-y-2">
+                    @csrf
+                    <label class="label" for="closing_cash">Uang tunai dihitung</label>
+                    <input id="closing_cash" name="closing_cash" type="number" min="0" step="1000" class="input tnum" placeholder="0" required>
+                    <button type="submit" class="btn btn-primary w-full">Tutup shift</button>
+                </form>
+            @else
+                <p class="mt-3 text-sm text-ink-soft">Buka shift dengan modal awal untuk mulai menerima pesanan.</p>
+                <form method="POST" action="{{ route('shift.open') }}" class="mt-4 space-y-2">
+                    @csrf
+                    <label class="label" for="opening_cash">Modal awal</label>
+                    <input id="opening_cash" name="opening_cash" type="number" min="0" step="1000" class="input tnum" placeholder="0" required>
+                    <button type="submit" class="btn btn-primary w-full">Buka shift</button>
+                </form>
+            @endif
+        </div>
+
+        <div class="card p-5">
+            <h2 class="text-base font-semibold text-espresso">Catatan rekap</h2>
+            <ul class="mt-3 space-y-2 text-sm text-ink-soft">
+                <li class="flex gap-2"><x-icon name="check" :size="16" class="mt-0.5 text-success" /> Kas seharusnya = modal awal + pembayaran tunai pada shift ini.</li>
+                <li class="flex gap-2"><x-icon name="check" :size="16" class="mt-0.5 text-success" /> Selisih ditampilkan jelas saat tutup shift.</li>
+                <li class="flex gap-2"><x-icon name="alert" :size="16" class="mt-0.5 text-warning" /> Kasir tidak bisa menutup shift bila masih ada order terbuka. Owner bisa.</li>
+                <li class="flex gap-2"><x-icon name="check" :size="16" class="mt-0.5 text-success" /> Satu shift aktif per akun.</li>
+            </ul>
+        </div>
+    </div>
+
+    <h2 class="mt-6 text-base font-semibold text-espresso">Riwayat shift</h2>
+    <div class="card mt-3 overflow-x-auto">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Dibuka</th>
+                    <th>Ditutup</th>
+                    <th class="num">Modal</th>
+                    <th class="num">Seharusnya</th>
+                    <th class="num">Dihitung</th>
+                    <th class="num">Selisih</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($history as $shift)
+                    <tr>
+                        <td class="text-ink-soft">{{ $shift->opened_at->format('d/m/Y H:i') }}</td>
+                        <td class="text-ink-soft">{{ $shift->closed_at?->format('d/m/Y H:i') }}</td>
+                        <td class="num">Rp{{ number_format($shift->opening_cash, 0, ',', '.') }}</td>
+                        <td class="num">Rp{{ number_format($shift->expected_cash ?? 0, 0, ',', '.') }}</td>
+                        <td class="num">Rp{{ number_format($shift->closing_cash ?? 0, 0, ',', '.') }}</td>
+                        <td class="num">
+                            <span class="{{ ($shift->variance ?? 0) === 0 ? 'text-success' : 'text-danger' }} font-semibold">
+                                Rp{{ number_format($shift->variance ?? 0, 0, ',', '.') }}
+                            </span>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="py-8 text-center text-ink-soft">Belum ada riwayat shift.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+@endsection

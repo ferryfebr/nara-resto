@@ -1,0 +1,44 @@
+@extends('layouts.guest')
+
+@section('title', 'Masuk - Nara POS')
+
+@section('content')
+    <div class="w-full max-w-[400px]">
+        <div class="mb-6 text-center">
+            <h1 class="font-display text-3xl font-semibold text-espresso">Nara</h1>
+            <p class="mt-1 text-xs uppercase tracking-[0.2em] text-ink-soft">POS Resto</p>
+        </div>
+
+        <div class="card p-6">
+            <div class="mx-auto mb-6 h-px w-12 bg-caramel"></div>
+            <h2 class="font-display text-2xl font-semibold text-espresso">Masuk ke kasir</h2>
+            <p class="mt-1 text-sm text-ink-soft">Gunakan akun yang diberikan owner.</p>
+
+            @if ($errors->any())
+                <div role="alert" class="mt-4 rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">
+                    {{ $errors->first() }}
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('login') }}" class="mt-5 space-y-4">
+                @csrf
+                <div>
+                    <label class="label" for="username">Username</label>
+                    <input id="username" name="username" type="text" value="{{ old('username') }}" class="input" autofocus autocomplete="username" placeholder="sinta">
+                </div>
+                <div>
+                    <label class="label" for="password">Password</label>
+                    <input id="password" name="password" type="password" class="input" autocomplete="current-password" placeholder="Kata sandi">
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Masuk</button>
+            </form>
+        </div>
+
+        <div class="mt-4 rounded-lg border border-line bg-paper p-4 text-sm text-ink-soft">
+            <p class="mb-2 text-[13px] font-semibold text-espresso">Akun demo</p>
+            <p>Owner: <span class="font-medium text-espresso">owner</span> / <span class="tnum text-espresso">owner123</span></p>
+            <p>Kasir: <span class="font-medium text-espresso">sinta</span> / <span class="tnum text-espresso">kasir123</span></p>
+            <p>Kasir: <span class="font-medium text-espresso">budi</span> / <span class="tnum text-espresso">kasir123</span></p>
+        </div>
+    </div>
+@endsection

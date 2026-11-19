@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Nara POS')</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="min-h-full bg-paper">
+    @php
+        $user = auth()->user();
+        $ownerNav = [
+            ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard'],
+            ['route' => 'pos.index', 'label' => 'Kasir', 'icon' => 'pos'],
+            ['route' => 'orders.index', 'label' => 'Pesanan', 'icon' => 'orders'],
+            ['route' => 'orders.completed', 'label' => 'Pesanan selesai', 'icon' => 'check'],
+            ['route' => 'reservations.index', 'label' => 'Reservasi', 'icon' => 'calendar'],
+            ['route' => 'menu.index', 'label' => 'Menu', 'icon' => 'menu'],
+            ['route' => 'printers.index', 'label' => 'Printer', 'icon' => 'printer'],
+            ['route' => 'activity.index', 'label' => 'Log aktivitas', 'icon' => 'activity'],
+            ['route' => 'shift.index', 'label' => 'Shift', 'icon' => 'shift'],
+        ];
+        $kasirNav = [
+            ['route' => 'pos.index', 'label' => 'Kasir', 'icon' => 'pos'],
+            ['route' => 'orders.index', 'label' => 'Pesanan', 'icon' => 'orders'],
+            ['route' => 'orders.completed', 'label' => 'Pesanan selesai', 'icon' => 'check'],
+            ['route' => 'reservations.index', 'label' => 'Reservasi', 'icon' => 'calendar'],
+            ['route' => 'shift.index', 'label' => 'Shift', 'icon' => 'shift'],
+        ];
+        $nav = $user->isOwner() ? $ownerNav : $kasirNav;
+        $failedPrint = \App\Models\PrintJob::where('status', 'failed')->count();
+    @endphp
+
+    <div class="flex min-h-screen">
+        <aside class="hidden w-64 shrink-0 flex-col bg-espresso px-4 py-6 md:flex">
+            <div class="px-2">
+                <p class="font-display text-2xl font-semibold text-white">Nara</p>
+                <p class="mt-0.5 text-xs uppercase tracking-[0.18em] text-sand/60">POS Resto</p>
+            </div>
+
+            <nav class="mt-8 flex-1 space-y-1 overflow-y-auto">
+                @foreach ($nav as $item)
+                    <a href="{{ route($item['route']) }}"
+                       class="nav-link {{ request()->routeIs($item['route']) ? 'nav-link-active' : '' }}">
+                        <x-icon :name="$item['icon']" :size="18" />
+                        {{ $item['label'] }}
+                    </a>
+                @endforeach
+            </nav>
+
+            <p class="mt-4 px-3 text-[11px] text-sand/40">Nara POS v1 - demo</p>
+        </aside>
+
+        <div class="flex min-w-0 flex-1 flex-col">
+            <header class="hidden items-center justify-between border-b border-line bg-paper px-6 py-3 md:flex">
+                <p class="text-sm text-ink-soft">{{ now()->translatedFormat('l, d F Y') }}</p>
+                <div class="flex items-center gap-3">
+                    <div class="text-right">
+                        <p class="text-sm font-semibold text-espresso">{{ $user->name }}</p>
+                        <p class="text-[12px] text-ink-soft">{{ $user->isOwner() ? 'Owner' : 'Kasir' }}</p>
+                    </div>
+                    <span class="flex h-10 w-10 items-center justify-center rounded-full bg-gold-soft text-sm font-semibold text-espresso">
+                        {{ strtoupper(substr($user->name, 0, 1)) }}
+                    </span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-ghost btn-sm" aria-label="Keluar">
+                            <x-icon name="logout" :size="18" /> Keluar
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            <header class="border-b border-line bg-ivory px-4 py-2 md:hidden">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-display text-lg font-semibold text-espresso">Nara</p>
+                        <p class="text-[10px] uppercase tracking-[0.16em] text-ink-soft">POS Resto</p>
+                    </div>
+                    <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="btn btn-ghost btn-sm" aria-label="Keluar">
+                            <x-icon name="logout" :size="18" /> Keluar
+                        </button>
+                    </form>
+                </div>
+                <nav class="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+                    @foreach ($nav as $item)
+                        <a href="{{ route($item['route']) }}"
+                           class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium {{ request()->routeIs($item['route']) ? 'bg-walnut text-white' : 'bg-white text-ink-soft' }}"
+                           aria-label="{{ $item['label'] }}">
+                            <x-icon :name="$item['icon']" :size="16" />
+                            {{ $item['label'] }}
+                        </a>
+                    @endforeach
+                </nav>
+            </header>
+
+            <main class="flex-1 px-4 py-5 lg:px-8 lg:py-7">
+                @if ($failedPrint > 0)
+                    <div role="alert" class="mb-4 flex items-start gap-3 rounded-lg border border-danger/30 border-l-4 border-l-danger bg-danger-bg p-3">
+                        <span class="mt-0.5 text-danger"><x-icon name="alert" :size="20" /></span>
+                        <p class="flex-1 text-sm text-danger">
+                            <span class="font-semibold">{{ $failedPrint }} job cetak gagal.</span>
+                            Periksa printer lalu cetak ulang dari halaman Pesanan.
+                        </p>
+                        <a href="{{ route('orders.index') }}" class="btn btn-sm border-danger bg-white text-danger">Lihat</a>
+                    </div>
+                @endif
+
+                @if (session('success'))
+                    <div data-auto-dismiss role="status" class="mb-4 flex items-center gap-3 rounded-lg bg-success-bg px-4 py-3 text-sm font-medium text-success">
+                        <x-icon name="check" :size="18" />
+                        {{ session('success') }}
+                    </div>
+                @endif
+
+                @if ($errors->any())
+                    <div data-auto-dismiss role="alert" class="mb-4 flex items-start gap-3 rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">
+                        <x-icon name="alert" :size="18" class="mt-0.5" />
+                        <ul class="space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                @yield('content')
+            </main>
+        </div>
+    </div>
+
+    <div id="toast" class="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4"></div>
+    @stack('scripts')
+</body>
+</html>
