@@ -4,11 +4,6 @@
 
 @section('content')
     <div class="w-full max-w-[400px]">
-        <div class="mb-6 text-center">
-            <h1 class="font-display text-3xl font-semibold text-espresso">Nara</h1>
-            <p class="mt-1 text-xs uppercase tracking-[0.2em] text-ink-soft">POS Resto</p>
-        </div>
-
         <div class="card p-6">
             <div class="mx-auto mb-6 h-px w-12 bg-caramel"></div>
             <h2 class="font-display text-2xl font-semibold text-espresso">Masuk ke kasir</h2>

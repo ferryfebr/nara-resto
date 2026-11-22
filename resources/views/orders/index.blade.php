@@ -130,10 +130,14 @@
                         <td class="num">Rp{{ number_format($order->total, 0, ',', '.') }}</td>
                         <td class="text-ink-soft">{{ $order->opened_at?->format('d/m H:i') }}</td>
                         <td class="text-right">
-                            <form method="POST" action="{{ route('orders.reprint', $order) }}" class="inline">
-                                @csrf
-                                <button type="submit" class="btn btn-ghost btn-sm"><x-icon name="copy" :size="15" /> Cetak ulang</button>
-                            </form>
+                            @if ($order->status === 'paid')
+                                <form method="POST" action="{{ route('orders.reprint', $order) }}" class="inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-secondary btn-sm" title="Cetak struk (SALINAN)">
+                                        <x-icon name="printer" :size="15" /> Cetak struk
+                                    </button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

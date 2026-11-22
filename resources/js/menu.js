@@ -17,3 +17,31 @@ if (rows && addButton && template) {
     addButton.addEventListener('click', addRow);
     addRow();
 }
+
+document.querySelectorAll('[data-variant-editor]').forEach((form) => {
+    const container = form.querySelector('[data-variant-rows]');
+    const addBtn = form.querySelector('[data-add-variant]');
+    if (!container || !addBtn) return;
+
+    let next = Number(form.dataset.nextIndex || container.querySelectorAll('[data-variant-row]').length);
+
+    const wire = (row) => {
+        row.querySelector('[data-remove-variant]')?.addEventListener('click', () => row.remove());
+    };
+
+    container.querySelectorAll('[data-variant-row]').forEach(wire);
+
+    addBtn.addEventListener('click', () => {
+        const row = document.createElement('div');
+        row.className = 'flex gap-2';
+        row.dataset.variantRow = '';
+        row.innerHTML = `
+            <input name="variants[${next}][name]" class="input input-sm flex-1" placeholder="Nama varian" maxlength="40">
+            <input name="variants[${next}][price]" type="number" min="0" step="500" class="input input-sm w-24 tnum" placeholder="Harga">
+            <button type="button" data-remove-variant class="btn btn-danger btn-sm" aria-label="Hapus varian">Hapus</button>
+        `;
+        next++;
+        wire(row);
+        container.appendChild(row);
+    });
+});

@@ -15,7 +15,21 @@ class ShiftController extends Controller
     {
         $user = $request->user();
         $active = $user->activeShift();
-        $history = $user->shifts()->whereNotNull('closed_at')->latest('opened_at')->limit(10)->get();
+
+        $historyQuery = Shift::query()->with('user');
+
+        if ($user->isOwner()) {
+            $cashiers = \App\Models\User::where('role', 'kasir')->orderBy('name')->get();
+            $historyQuery->when(
+                $request->integer('user_id'),
+                fn ($q, $userId) => $q->where('user_id', $userId)
+            );
+        } else {
+            $cashiers = collect();
+            $historyQuery->where('user_id', $user->id);
+        }
+
+        $history = $historyQuery->latest('opened_at')->paginate(15)->withQueryString();
 
         $cashIn = 0;
         if ($active) {
@@ -27,7 +41,7 @@ class ShiftController extends Controller
                 ->sum('payments.amount');
         }
 
-        return view('shift.index', compact('active', 'history', 'cashIn'));
+        return view('shift.index', compact('active', 'history', 'cashIn', 'cashiers'));
     }
 
     public function open(Request $request): RedirectResponse

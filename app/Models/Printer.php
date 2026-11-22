@@ -10,12 +10,14 @@ class Printer extends Model
     protected $fillable = [
         'name',
         'location',
+        'station',
         'ip',
         'port',
         'paper_width_mm',
         'chars_per_line',
         'is_active',
         'is_backup',
+        'is_cashier_bluetooth',
         'last_seen_at',
         'last_status',
     ];
@@ -28,6 +30,7 @@ class Printer extends Model
             'chars_per_line' => 'integer',
             'is_active' => 'boolean',
             'is_backup' => 'boolean',
+            'is_cashier_bluetooth' => 'boolean',
             'last_seen_at' => 'datetime',
         ];
     }
@@ -51,7 +54,24 @@ class Printer extends Model
     {
         return static::where('is_backup', false)
             ->where('is_active', true)
-            ->where('name', 'like', '%kasir%')
+            ->where(function ($q) {
+                $q->where('station', 'cashier')
+                    ->orWhere('name', 'like', '%kasir%');
+            })
+            ->orderByRaw("case when station = 'cashier' then 0 else 1 end")
             ->first();
+    }
+
+    public static function kitchen(): ?self
+    {
+        return static::where('is_backup', false)
+            ->where('is_active', true)
+            ->where('station', 'kitchen')
+            ->first();
+    }
+
+    public function isCashier(): bool
+    {
+        return $this->station === 'cashier';
     }
 }

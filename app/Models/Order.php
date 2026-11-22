@@ -12,6 +12,7 @@ class Order extends Model
         'order_no',
         'table_label',
         'queue_no',
+        'customer_name',
         'type',
         'status',
         'subtotal',

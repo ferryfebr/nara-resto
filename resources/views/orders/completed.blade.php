@@ -64,6 +64,7 @@
                     <th>Status</th>
                     <th>Bayar</th>
                     <th class="num">Total</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -83,9 +84,19 @@
                         </td>
                         <td class="text-ink-soft">{{ $order->payments->pluck('method')->unique()->map(fn ($m) => ucfirst($m))->join(', ') ?: '-' }}</td>
                         <td class="num">Rp{{ number_format($order->total, 0, ',', '.') }}</td>
+                        <td>
+                            @if ($order->status === 'paid')
+                                <form method="POST" action="{{ route('orders.reprint', $order) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-secondary btn-sm" title="Cetak struk (SALINAN)">
+                                        <x-icon name="printer" :size="15" /> Cetak struk
+                                    </button>
+                                </form>
+                            @endif
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="py-10 text-center text-ink-soft">Belum ada transaksi pada rentang ini.</td></tr>
+                    <tr><td colspan="9" class="py-10 text-center text-ink-soft">Belum ada transaksi pada rentang ini.</td></tr>
                 @endforelse
             </tbody>
         </table>

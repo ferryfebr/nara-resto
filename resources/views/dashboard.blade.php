@@ -20,20 +20,41 @@
         $categoryMax = max(1, (int) $byCategory->max('total'));
     @endphp
 
+    @php
+        $presets = [
+            'today' => 'Hari ini',
+            '7d' => '7 hari',
+            '1m' => '1 bulan',
+            'all' => 'All',
+        ];
+    @endphp
+
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="font-display text-[28px] font-semibold text-espresso">Dashboard</h1>
-            <p class="mt-1 text-sm text-ink-soft">Ringkasan penjualan {{ now()->translatedFormat('l, d F Y') }}</p>
+            <p class="mt-1 text-sm text-ink-soft">Ringkasan penjualan {{ $rangeLabel }}</p>
         </div>
-        <div class="flex items-center gap-2 text-sm text-ink-soft">
-            <x-icon name="clock" :size="16" />
-            Shift aktif Anda tetap tercatat
-        </div>
+        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap gap-1.5">
+                @foreach ($presets as $key => $label)
+                    <a href="{{ route('dashboard', ['range' => $key]) }}"
+                       class="h-9 rounded-full border px-3.5 text-[13px] font-medium leading-9 {{ $filters['range'] === $key ? 'border-walnut bg-walnut text-white' : 'border-caramel bg-white text-espresso hover:bg-sand' }}">
+                        {{ $label }}
+                    </a>
+                @endforeach
+            </div>
+            <div class="flex items-center gap-1.5">
+                <input type="date" name="from" value="{{ $filters['from'] }}" class="input input-sm h-9 w-auto tnum" aria-label="Dari tanggal">
+                <span class="text-sm text-ink-soft">s/d</span>
+                <input type="date" name="to" value="{{ $filters['to'] }}" class="input input-sm h-9 w-auto tnum" aria-label="Sampai tanggal">
+                <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+            </div>
+        </form>
     </div>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div class="card p-5">
-            <p class="text-[13px] font-medium text-ink-soft">Pendapatan hari ini</p>
+            <p class="text-[13px] font-medium text-ink-soft">Pendapatan {{ $filters['range'] === 'today' ? 'hari ini' : $rangeLabel }}</p>
             <p class="stat-value mt-2">Rp{{ number_format($revenue, 0, ',', '.') }}</p>
         </div>
         <div class="card p-5">
@@ -44,7 +65,7 @@
             <div class="card p-5">
                 <p class="text-[13px] font-medium text-ink-soft">{{ $category->name }} terjual</p>
                 <p class="stat-value mt-2">{{ (int) ($soldByCategory[$category->id] ?? 0) }}</p>
-                <p class="mt-1 text-[13px] text-ink-soft">porsi hari ini</p>
+                <p class="mt-1 text-[13px] text-ink-soft">porsi {{ $filters['range'] === 'today' ? 'hari ini' : $rangeLabel }}</p>
             </div>
         @endforeach
     </div>
@@ -53,8 +74,8 @@
         <div class="card p-5 xl:col-span-2">
             <div class="flex items-center justify-between">
                 <div>
-                    <h2 class="text-lg font-semibold text-espresso">Omset 7 hari</h2>
-                    <p class="text-[13px] text-ink-soft">Nominal transaksi lunas per hari</p>
+                    <h2 class="text-lg font-semibold text-espresso">Omset {{ $rangeLabel }}</h2>
+                    <p class="text-[13px] text-ink-soft">Nominal transaksi lunas per periode</p>
                 </div>
                 <span class="badge badge-neutral">Rp{{ number_format(collect($series)->sum('value'), 0, ',', '.') }}</span>
             </div>
@@ -71,26 +92,33 @@
                         @php
                             $x = $count > 1 ? $padX + $i * (($width - $padX * 2) / ($count - 1)) : $width / 2;
                             $y = $height - $padY - ($row['value'] / $maxSeries) * ($height - $padY * 2);
+                            $showLabel = $count <= 7 || $i === 0 || $i === $count - 1 || $i % (int) ceil($count / 6) === 0;
                         @endphp
-                        <circle cx="{{ round($x, 1) }}" cy="{{ round($y, 1) }}" r="4" fill="#B07B4F" stroke="#FFFFFF" stroke-width="1.5" />
-                        <text x="{{ round($x, 1) }}" y="{{ $height - 6 }}" text-anchor="middle" font-size="11" fill="#7A6A5E">{{ $row['label'] }}</text>
+                        <circle cx="{{ round($x, 1) }}" cy="{{ round($y, 1) }}" r="{{ $count > 14 ? 2.5 : 4 }}" fill="#B07B4F" stroke="#FFFFFF" stroke-width="1.5" />
+                        @if ($showLabel)
+                            <text x="{{ round($x, 1) }}" y="{{ $height - 6 }}" text-anchor="middle" font-size="11" fill="#7A6A5E">{{ $row['date'] }}</text>
+                        @endif
                     @endforeach
                 </svg>
             </div>
 
-            <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] text-ink-soft">
-                @foreach ($series as $row)
-                    <div>
-                        <p class="tnum font-medium text-espresso">Rp{{ number_format($row['value'] / 1000, 0, ',', '.') }}k</p>
-                        <p>{{ $row['date'] }}</p>
-                    </div>
-                @endforeach
+            @php $manyPoints = count($series) > 14; @endphp
+            <div class="mt-3 {{ $manyPoints ? 'overflow-x-auto pb-1' : '' }}">
+                <div class="{{ $manyPoints ? 'flex gap-3' : 'grid gap-1.5' }} text-center text-[11px] text-ink-soft"
+                     style="{{ $manyPoints ? '' : 'grid-template-columns: repeat('.max(1, count($series)).', minmax(0, 1fr))' }}">
+                    @foreach ($series as $row)
+                        <div class="{{ $manyPoints ? 'w-16 shrink-0' : 'min-w-0' }}">
+                            <p class="tnum truncate font-medium text-espresso" title="Rp{{ number_format($row['value'], 0, ',', '.') }}">Rp{{ number_format($row['value'] / 1000, 0, ',', '.') }}k</p>
+                            <p class="truncate">{{ $row['date'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         </div>
 
         <div class="card p-5">
             <h2 class="text-lg font-semibold text-espresso">Pendapatan per kategori</h2>
-            <p class="text-[13px] text-ink-soft">Hari ini</p>
+            <p class="text-[13px] text-ink-soft">{{ $filters['range'] === 'today' ? 'Hari ini' : $rangeLabel }}</p>
             <div class="mt-4 space-y-4">
                 @forelse ($byCategory as $row)
                     <div>
@@ -103,7 +131,7 @@
                         </div>
                     </div>
                 @empty
-                    <p class="text-sm text-ink-soft">Belum ada transaksi hari ini.</p>
+                    <p class="text-sm text-ink-soft">Belum ada transaksi pada periode ini.</p>
                 @endforelse
             </div>
         </div>

@@ -143,3 +143,26 @@
         @apply h-px w-full bg-line;
     }
 }
+
+@layer components {
+    @media (max-width: 1023px) {
+        .cart-sheet {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 30;
+            max-height: 85vh;
+            border-top: 2px solid var(--color-walnut);
+            border-radius: 16px 16px 0 0;
+            box-shadow: 0 -8px 24px rgba(59, 42, 32, 0.25);
+            transform: translateY(calc(100% - 60px));
+            transition: transform 0.3s ease;
+            overflow: hidden;
+        }
+
+        .cart-sheet.is-open {
+            transform: translateY(0);
+        }
+    }
+}

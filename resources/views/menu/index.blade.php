@@ -17,16 +17,10 @@
     <div class="mt-5 grid gap-3 lg:grid-cols-2">
         <div class="card p-4">
             <h2 class="text-base font-semibold text-espresso">Tambah kategori</h2>
-            <p class="text-[13px] text-ink-soft">Pilih printer tujuan agar tiket otomatis tercetak di stasiun yang benar.</p>
+            <p class="text-[13px] text-ink-soft">Semua item dapur otomatis tercetak di printer dapur.</p>
             <form method="POST" action="{{ route('menu.category') }}" class="mt-3 flex flex-wrap gap-2">
                 @csrf
                 <input name="name" class="input input-sm flex-1" placeholder="Nama kategori" required maxlength="60">
-                <select name="printer_id" class="input input-sm w-44">
-                    <option value="">Tanpa printer</option>
-                    @foreach ($printers as $printer)
-                        <option value="{{ $printer->id }}">{{ $printer->name }}</option>
-                    @endforeach
-                </select>
                 <button type="submit" class="btn btn-secondary btn-sm"><x-icon name="plus" :size="15" /> Tambah</button>
             </form>
         </div>
@@ -65,22 +59,37 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-ivory px-4 py-3">
                     <div class="flex items-center gap-2">
                         <span class="flex h-8 w-8 items-center justify-center rounded-md bg-walnut text-white">
-                            @if ($category->name === 'Minuman')
-                                <x-icon name="coffee" :size="16" />
-                            @elseif ($category->name === 'Dessert')
+                            @if ($category->name === 'Snack' || $category->name === 'Dessert')
                                 <x-icon name="cake" :size="16" />
+                            @elseif ($category->name === 'Minuman')
+                                <x-icon name="coffee" :size="16" />
                             @else
                                 <x-icon name="utensils" :size="16" />
                             @endif
                         </span>
                         <div>
                             <p class="text-sm font-semibold text-espresso">{{ $category->name }}</p>
-                            <p class="text-[12px] text-ink-soft">
-                                Printer: {{ $category->printer?->name ?? 'Belum dipetakan (pakai cadangan)' }}
-                            </p>
+                            <p class="text-[12px] text-ink-soft">Cetak otomatis ke printer dapur</p>
                         </div>
                     </div>
-                    <span class="badge badge-neutral">{{ $category->menuItems->count() }} item</span>
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-neutral">{{ $category->menuItems->count() }} item</span>
+                        <details class="relative">
+                            <summary class="btn btn-secondary btn-sm inline-flex cursor-pointer">Edit</summary>
+                            <form method="POST" action="{{ route('menu.category.update', $category) }}" class="absolute right-0 z-20 mt-2 w-64 space-y-2 rounded-lg border border-line bg-paper p-3 text-left shadow-lg">
+                                @csrf
+                                @method('PUT')
+                                <input name="name" value="{{ $category->name }}" class="input input-sm" required maxlength="60">
+                                <input name="sort_order" type="number" min="0" max="999" value="{{ $category->sort_order }}" class="input input-sm tnum" placeholder="Urutan">
+                                <button type="submit" class="btn btn-primary btn-sm w-full">Simpan</button>
+                            </form>
+                        </details>
+                        <form method="POST" action="{{ route('menu.category.destroy', $category) }}" onsubmit="return confirm('Hapus kategori ini? Pastikan sudah tidak ada menu di dalamnya.')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -116,9 +125,10 @@
                                     <td class="text-right">
                                         <details class="inline-block text-left align-top">
                                             <summary class="btn btn-secondary btn-sm inline-flex cursor-pointer">Edit</summary>
-                                            <form method="POST" action="{{ route('menu.update', $item) }}" class="mt-2 w-64 space-y-2 rounded-lg border border-line bg-ivory p-3">
+                                            <form method="POST" action="{{ route('menu.update', $item) }}" data-variant-editor data-next-index="{{ $item->variants->count() }}" class="mt-2 w-72 space-y-2 rounded-lg border border-line bg-ivory p-3">
                                                 @csrf
                                                 @method('PUT')
+                                                <input type="hidden" name="variants_managed" value="1">
                                                 <input name="name" value="{{ $item->name }}" class="input input-sm" required maxlength="80">
                                                 <input name="price" type="number" min="0" step="500" value="{{ $item->price }}" class="input input-sm tnum" required>
                                                 <select name="category_id" class="input input-sm">
@@ -126,12 +136,30 @@
                                                         <option value="{{ $option->id }}" @selected($option->id === $item->category_id)>{{ $option->name }}</option>
                                                     @endforeach
                                                 </select>
+
+                                                <div>
+                                                    <p class="label">Varian / sambal (opsional)</p>
+                                                    <div data-variant-rows class="space-y-2">
+                                                        @foreach ($item->variants as $variant)
+                                                            <div data-variant-row class="flex gap-2">
+                                                                <input type="hidden" name="variants[{{ $loop->index }}][id]" value="{{ $variant->id }}">
+                                                                <input name="variants[{{ $loop->index }}][name]" value="{{ $variant->name }}" class="input input-sm flex-1" placeholder="Nama varian" maxlength="40">
+                                                                <input name="variants[{{ $loop->index }}][price]" type="number" min="0" step="500" value="{{ $variant->price }}" class="input input-sm w-24 tnum" placeholder="Harga">
+                                                                <button type="button" data-remove-variant class="btn btn-danger btn-sm" aria-label="Hapus varian">Hapus</button>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                    <button type="button" data-add-variant class="btn btn-ghost btn-sm mt-2">
+                                                        <x-icon name="plus" :size="15" /> Tambah varian
+                                                    </button>
+                                                </div>
+
                                                 <button type="submit" class="btn btn-primary btn-sm w-full">Simpan perubahan</button>
                                             </form>
                                         </details>
                                         <form method="POST" action="{{ route('menu.toggle', $item) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ $item->is_available ? 'Tandai habis' : 'Tandai tersedia' }}</button>
+                                            <button type="submit" class="btn btn-secondary btn-sm">{{ $item->is_available ? 'Tandai habis' : 'Tandai tersedia' }}</button>
                                         </form>
                                         <form method="POST" action="{{ route('menu.destroy', $item) }}" class="inline" onsubmit="return confirm('Hapus menu ini?')">
                                             @csrf

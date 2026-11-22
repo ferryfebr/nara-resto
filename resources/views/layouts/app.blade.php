@@ -11,6 +11,7 @@
     @php
         $user = auth()->user();
         $ownerNav = [
+            ['route' => 'activity.index', 'label' => 'Log aktivitas', 'icon' => 'activity'],
             ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard'],
             ['route' => 'pos.index', 'label' => 'Kasir', 'icon' => 'pos'],
             ['route' => 'orders.index', 'label' => 'Pesanan', 'icon' => 'orders'],
@@ -18,7 +19,6 @@
             ['route' => 'reservations.index', 'label' => 'Reservasi', 'icon' => 'calendar'],
             ['route' => 'menu.index', 'label' => 'Menu', 'icon' => 'menu'],
             ['route' => 'printers.index', 'label' => 'Printer', 'icon' => 'printer'],
-            ['route' => 'activity.index', 'label' => 'Log aktivitas', 'icon' => 'activity'],
             ['route' => 'shift.index', 'label' => 'Shift', 'icon' => 'shift'],
         ];
         $kasirNav = [
@@ -34,10 +34,9 @@
 
     <div class="flex min-h-screen">
         <aside class="hidden w-64 shrink-0 flex-col bg-espresso px-4 py-6 md:flex">
-            <div class="px-2">
-                <p class="font-display text-2xl font-semibold text-white">Nara</p>
-                <p class="mt-0.5 text-xs uppercase tracking-[0.18em] text-sand/60">POS Resto</p>
-            </div>
+            <a href="{{ route('dashboard') }}" class="flex justify-center px-2" aria-label="Nara POS">
+                <img src="{{ asset('logo.png') }}" alt="Nara POS" class="h-auto w-[120px] max-w-full object-contain" />
+            </a>
 
             <nav class="mt-8 flex-1 space-y-1 overflow-y-auto">
                 @foreach ($nav as $item)
@@ -72,15 +71,14 @@
                 </div>
             </header>
 
-            <header class="border-b border-line bg-ivory px-4 py-2 md:hidden">
+            <header class="border-b border-walnut-dark bg-espresso py-1 pl-0 pr-3 md:hidden">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="font-display text-lg font-semibold text-espresso">Nara</p>
-                        <p class="text-[10px] uppercase tracking-[0.16em] text-ink-soft">POS Resto</p>
-                    </div>
+                    <a href="{{ route('dashboard') }}" class="flex h-10 min-w-0 flex-1 items-center justify-start" aria-label="Nara POS">
+                        <img src="{{ asset('logo-mobile.png') }}" alt="Nara POS" class="ml-[10px] h-[25px] w-auto max-w-none object-contain" />
+                    </a>
                     <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                         @csrf
-                        <button type="submit" class="btn btn-ghost btn-sm" aria-label="Keluar">
+                        <button type="submit" class="btn btn-sm text-white hover:bg-white/10" aria-label="Keluar">
                             <x-icon name="logout" :size="18" /> Keluar
                         </button>
                     </form>
@@ -88,7 +86,7 @@
                 <nav class="mt-2 flex gap-1.5 overflow-x-auto pb-1">
                     @foreach ($nav as $item)
                         <a href="{{ route($item['route']) }}"
-                           class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium {{ request()->routeIs($item['route']) ? 'bg-walnut text-white' : 'bg-white text-ink-soft' }}"
+                           class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium {{ request()->routeIs($item['route']) ? 'bg-gold-soft text-espresso' : 'bg-white text-ink-soft' }}"
                            aria-label="{{ $item['label'] }}">
                             <x-icon :name="$item['icon']" :size="16" />
                             {{ $item['label'] }}

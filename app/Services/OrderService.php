@@ -39,6 +39,7 @@ class OrderService
                 'order_no' => $this->nextOrderNo(),
                 'table_label' => $payload['table_label'] ?? null,
                 'queue_no' => $payload['queue_no'] ?? null,
+                'customer_name' => isset($payload['customer_name']) ? trim(substr((string) $payload['customer_name'], 0, 60)) ?: null : null,
                 'type' => $payload['type'] ?? 'dine-in',
                 'status' => 'open',
                 'subtotal' => 0,

@@ -14,8 +14,8 @@
                 <label class="label" for="action">Jenis aksi</label>
                 <select id="action" name="action" class="input input-sm">
                     <option value="">Semua</option>
-                    @foreach ($actions as $action)
-                        <option value="{{ $action }}" @selected($filters['action'] === $action)>{{ $action }}</option>
+                    @foreach ($actionOptions as $action => $label)
+                        <option value="{{ $action }}" @selected($filters['action'] === $action)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>

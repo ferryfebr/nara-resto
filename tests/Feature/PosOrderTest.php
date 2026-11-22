@@ -29,12 +29,11 @@ class PosOrderTest extends TestCase
     {
         parent::setUp();
 
-        Printer::create(['name' => 'Printer Kasir', 'ip' => '192.168.1.10']);
-        $foodPrinter = Printer::create(['name' => 'Dapur Makanan', 'ip' => '192.168.1.11']);
-        $drinkPrinter = Printer::create(['name' => 'Bar Minuman', 'ip' => '192.168.1.12']);
+        Printer::create(['name' => 'Printer Kasir', 'station' => 'cashier', 'ip' => '192.168.1.10']);
+        Printer::create(['name' => 'Printer Dapur', 'station' => 'kitchen', 'ip' => '192.168.1.11']);
 
-        $foodCategory = Category::create(['name' => 'Makanan', 'printer_id' => $foodPrinter->id]);
-        $drinkCategory = Category::create(['name' => 'Minuman', 'printer_id' => $drinkPrinter->id]);
+        $foodCategory = Category::create(['name' => 'Makanan']);
+        $drinkCategory = Category::create(['name' => 'Minuman']);
 
         $this->food = MenuItem::create(['category_id' => $foodCategory->id, 'name' => 'Nasi Goreng', 'price' => 28000]);
         $this->drink = MenuItem::create(['category_id' => $drinkCategory->id, 'name' => 'Es Teh', 'price' => 8000]);
@@ -71,7 +70,8 @@ class PosOrderTest extends TestCase
 
         $this->assertSame(1, Order::count());
         $this->assertDatabaseCount('order_items', 2);
-        $this->assertDatabaseCount('print_jobs', 2);
+        $this->assertDatabaseCount('print_jobs', 1);
+        $this->assertDatabaseHas('print_jobs', ['type' => 'kitchen']);
     }
 
     public function test_bayar_tunai_menghitung_kembalian_dan_membuat_struk(): void
@@ -124,5 +124,56 @@ class PosOrderTest extends TestCase
             'type' => 'dine-in',
             'items' => [['menu_item_id' => $this->food->id, 'qty' => 1]],
         ])->assertStatus(422);
+    }
+
+    public function test_cetak_ulang_struk_transaksi_lunas_membuat_salinan(): void
+    {
+        $this->actingAs($this->kasir)->postJson('/pos/order', [
+            'idempotency_key' => 'key-reprint',
+            'type' => 'takeaway',
+            'pay' => true,
+            'method' => 'cash',
+            'cash_received' => 50000,
+            'items' => [['menu_item_id' => $this->food->id, 'qty' => 1]],
+        ])->assertOk();
+
+        $order = Order::first();
+        $before = $order->printJobs()->where('type', 'receipt')->count();
+
+        $this->actingAs($this->kasir)
+            ->post("/orders/{$order->id}/reprint")
+            ->assertRedirect();
+
+        $this->assertSame($before + 1, $order->printJobs()->where('type', 'receipt')->count());
+        $this->assertDatabaseHas('print_jobs', ['type' => 'receipt', 'is_reprint' => true, 'status' => 'pending']);
+    }
+
+    public function test_nama_pelanggan_tersimpan_pada_order(): void
+    {
+        $this->actingAs($this->kasir)->postJson('/pos/order', [
+            'idempotency_key' => 'key-customer',
+            'type' => 'takeaway',
+            'queue_no' => '7',
+            'customer_name' => 'Budi',
+            'items' => [['menu_item_id' => $this->food->id, 'qty' => 1]],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('orders', ['customer_name' => 'Budi', 'queue_no' => '7']);
+    }
+
+    public function test_cetak_ulang_ditolak_untuk_order_batal(): void
+    {
+        $this->actingAs($this->kasir)->postJson('/pos/order', [
+            'idempotency_key' => 'key-reprint-void',
+            'type' => 'dine-in',
+            'items' => [['menu_item_id' => $this->food->id, 'qty' => 1]],
+        ])->assertOk();
+
+        $order = Order::first();
+        $order->update(['status' => 'void']);
+
+        $this->actingAs($this->kasir)
+            ->post("/orders/{$order->id}/reprint")
+            ->assertSessionHasErrors('print');
     }
 }

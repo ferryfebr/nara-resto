@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Setting;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,23 @@ class PosController extends Controller
 
         $shift = $request->user()->activeShift();
 
-        return view('pos.index', compact('categories', 'menu', 'shift'));
+        $outlet = [
+            'name' => Setting::get('outlet_name', 'NARA RESTO'),
+            'address' => Setting::get('outlet_address', ''),
+            'footer' => Setting::get('receipt_footer', 'Terima kasih'),
+            'width' => max(32, (int) (\App\Models\Printer::cashier()?->chars_per_line ?: 48)),
+            'kitchen_width' => max(32, (int) ((\App\Models\Printer::kitchen() ?? \App\Models\Printer::cashier())?->chars_per_line ?: 48)),
+            'cashier' => $request->user()->name,
+        ];
+
+        return view('pos.index', compact('categories', 'menu', 'shift', 'outlet'));
+    }
+
+    public function nextNumber(): JsonResponse
+    {
+        return response()->json([
+            'order_no' => $this->orders->nextOrderNo(),
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -52,6 +69,7 @@ class PosController extends Controller
             'type' => ['required', 'in:dine-in,takeaway'],
             'table_label' => ['nullable', 'string', 'max:30'],
             'queue_no' => ['nullable', 'string', 'max:20'],
+            'customer_name' => ['nullable', 'string', 'max:60'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.variant_id' => ['nullable', 'integer', 'exists:menu_item_variants,id'],

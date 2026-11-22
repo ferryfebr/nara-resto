@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\MenuItem;
-use App\Models\Printer;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,28 +13,25 @@ class MenuController extends Controller
 {
     public function index(): View
     {
-        $categories = Category::with(['printer', 'menuItems' => fn ($q) => $q->orderBy('name'), 'menuItems.variants'])
+        $categories = Category::with(['menuItems' => fn ($q) => $q->orderBy('name'), 'menuItems.variants'])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
-        $printers = Printer::orderBy('name')->get();
         $soldOut = MenuItem::where('is_available', false)->count();
 
-        return view('menu.index', compact('categories', 'printers', 'soldOut'));
+        return view('menu.index', compact('categories', 'soldOut'));
     }
 
     public function storeCategory(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
-            'printer_id' => ['nullable', 'integer', 'exists:printers,id'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
         ]);
 
         $category = Category::create([
             'name' => $data['name'],
-            'printer_id' => $data['printer_id'] ?? null,
             'sort_order' => $data['sort_order'] ?? 0,
             'is_active' => true,
         ]);
@@ -43,6 +39,39 @@ class MenuController extends Controller
         ActivityLogger::log('category_created', 'Kategori '.$category->name.' ditambahkan', $category);
 
         return back()->with('success', 'Kategori ditambahkan.');
+    }
+
+    public function updateCategory(Request $request, Category $category): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $old = ['name' => $category->name, 'sort_order' => $category->sort_order];
+        $category->update([
+            'name' => $data['name'],
+            'sort_order' => $data['sort_order'] ?? $category->sort_order,
+        ]);
+
+        ActivityLogger::log('category_updated', 'Kategori '.$category->name.' diperbarui', $category, ['old' => $old, 'new' => $data]);
+
+        return back()->with('success', 'Kategori diperbarui.');
+    }
+
+    public function destroyCategory(Category $category): RedirectResponse
+    {
+        if ($category->menuItems()->exists()) {
+            return back()->withErrors(['category' => "Kategori {$category->name} masih punya menu. Pindahkan atau hapus menunya dulu."]);
+        }
+
+        $name = $category->name;
+        $category->update(['is_active' => false]);
+        $category->delete();
+
+        ActivityLogger::log('category_deleted', 'Kategori '.$name.' dihapus', $category);
+
+        return back()->with('success', "Kategori {$name} dihapus.");
     }
 
     public function storeItem(Request $request): RedirectResponse
@@ -85,10 +114,41 @@ class MenuController extends Controller
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:80'],
             'price' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.name' => ['required_with:variants', 'string', 'max:40'],
+            'variants.*.price' => ['required_with:variants', 'integer', 'min:0', 'max:100000000'],
         ]);
 
         $old = ['name' => $item->name, 'price' => $item->price, 'category_id' => $item->category_id];
-        $item->update($data);
+        $item->update([
+            'category_id' => $data['category_id'],
+            'name' => $data['name'],
+            'price' => $data['price'],
+        ]);
+
+        if ($request->boolean('variants_managed')) {
+            $submitted = collect($data['variants'] ?? [])
+                ->filter(fn ($variant) => trim((string) ($variant['name'] ?? '')) !== '');
+
+            $keepIds = $submitted->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+
+            $item->variants()->whereNotIn('id', $keepIds)->delete();
+
+            foreach ($submitted as $variant) {
+                $attributes = [
+                    'name' => $variant['name'],
+                    'price' => (int) $variant['price'],
+                    'is_available' => true,
+                ];
+
+                if (! empty($variant['id'])) {
+                    $item->variants()->where('id', (int) $variant['id'])->update($attributes);
+                } else {
+                    $item->variants()->create($attributes);
+                }
+            }
+        }
 
         ActivityLogger::log('menu_updated', 'Menu '.$item->name.' diperbarui', $item, ['old' => $old, 'new' => $data]);
 

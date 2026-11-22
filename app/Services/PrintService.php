@@ -7,59 +7,49 @@ use App\Models\Printer;
 use App\Models\PrintJob;
 use Illuminate\Support\Str;
 
+/**
+ * Cetak hanya dua stasiun: KASIR (struk) dan DAPUR (tiket dapur).
+ * Semua item dapur menuju printer dapur; struk selalu ke printer kasir.
+ */
 class PrintService
 {
     public function createKitchenJobs(Order $order, int $batchNo = 1, string $type = 'kitchen'): int
     {
-        $order->loadMissing(['items.menuItem.category', 'cashier']);
-        $backup = Printer::backup();
-        $warnings = 0;
-
-        $groups = $order->items
-            ->where('status', 'active')
-            ->where('batch_no', $batchNo)
-            ->groupBy(function ($item) use ($backup, &$warnings) {
-                $printer = $item->menuItem?->category?->printer;
-
-                if (! $printer) {
-                    $warnings++;
-
-                    return $backup?->id;
-                }
-
-                return $printer->id;
-            })
-            ->filter(fn ($items, $printerId) => $printerId !== null);
-
-        foreach ($groups as $printerId => $items) {
-            $printer = Printer::find($printerId);
-            if (! $printer) {
-                continue;
-            }
-
-            $payload = PrintFormatter::for($printer)->kitchen($order, $items, $type);
-
-            PrintJob::firstOrCreate(
-                ['dedupe_key' => "order:{$order->id}:batch:{$batchNo}:printer:{$printerId}:{$type}"],
-                [
-                    'uuid' => (string) Str::uuid(),
-                    'order_id' => $order->id,
-                    'printer_id' => $printerId,
-                    'type' => $type,
-                    'batch_no' => $batchNo,
-                    'payload' => $payload,
-                    'status' => 'pending',
-                    'next_attempt_at' => now(),
-                ]
-            );
+        $printer = Printer::kitchen() ?? Printer::cashier();
+        if (! $printer) {
+            return 0;
         }
 
-        return $warnings;
+        $order->loadMissing(['items.menuItem.category', 'cashier']);
+
+        $items = $order->items
+            ->where('status', 'active')
+            ->where('batch_no', $batchNo);
+
+        if ($items->isEmpty()) {
+            return 0;
+        }
+
+        PrintJob::firstOrCreate(
+            ['dedupe_key' => "order:{$order->id}:batch:{$batchNo}:printer:{$printer->id}:{$type}"],
+            [
+                'uuid' => (string) Str::uuid(),
+                'order_id' => $order->id,
+                'printer_id' => $printer->id,
+                'type' => $type,
+                'batch_no' => $batchNo,
+                'payload' => PrintFormatter::for($printer)->kitchen($order, $items, $type),
+                'status' => 'pending',
+                'next_attempt_at' => now(),
+            ]
+        );
+
+        return 0;
     }
 
     public function createReceiptJob(Order $order, ?Printer $printer = null, bool $copy = false): ?PrintJob
     {
-        $printer ??= Printer::cashier() ?? Printer::where('is_backup', false)->first();
+        $printer ??= Printer::cashier();
         if (! $printer) {
             return null;
         }
@@ -84,32 +74,29 @@ class PrintService
 
     public function createVoidJobs(Order $order): void
     {
-        $order->loadMissing(['items.menuItem.category', 'cashier']);
-        $backup = Printer::backup();
-
-        $groups = $order->items
-            ->where('status', 'active')
-            ->groupBy(fn ($item) => $item->menuItem?->category?->printer?->id ?? $backup?->id)
-            ->filter(fn ($items, $printerId) => $printerId !== null);
-
-        foreach ($groups as $printerId => $items) {
-            $printer = Printer::find($printerId);
-            if (! $printer) {
-                continue;
-            }
-
-            PrintJob::create([
-                'uuid' => (string) Str::uuid(),
-                'order_id' => $order->id,
-                'printer_id' => $printerId,
-                'type' => 'void',
-                'batch_no' => (int) $order->items->max('batch_no'),
-                'payload' => PrintFormatter::for($printer)->kitchen($order, $items, 'void'),
-                'status' => 'pending',
-                'next_attempt_at' => now(),
-                'dedupe_key' => "order:{$order->id}:void:printer:{$printerId}:".Str::uuid(),
-            ]);
+        $printer = Printer::kitchen() ?? Printer::cashier();
+        if (! $printer) {
+            return;
         }
+
+        $order->loadMissing(['items.menuItem.category', 'cashier']);
+
+        $items = $order->items->where('status', 'active');
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        PrintJob::create([
+            'uuid' => (string) Str::uuid(),
+            'order_id' => $order->id,
+            'printer_id' => $printer->id,
+            'type' => 'void',
+            'batch_no' => (int) $order->items->max('batch_no'),
+            'payload' => PrintFormatter::for($printer)->kitchen($order, $items, 'void'),
+            'status' => 'pending',
+            'next_attempt_at' => now(),
+            'dedupe_key' => "order:{$order->id}:void:printer:{$printer->id}:".Str::uuid(),
+        ]);
     }
 
     public function createTestJob(Printer $printer): PrintJob

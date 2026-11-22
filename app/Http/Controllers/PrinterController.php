@@ -2,47 +2,75 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Models\Printer;
 use App\Models\PrintJob;
 use App\Services\ActivityLogger;
 use App\Services\PrintService;
+use App\Services\PrintWorker;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PrinterController extends Controller
 {
-    public function __construct(private readonly PrintService $print) {}
+    public function __construct(
+        private readonly PrintService $print,
+        private readonly PrintWorker $worker,
+    ) {}
 
     public function index(): View
     {
-        $printers = Printer::withCount('categories')->orderByDesc('is_backup')->orderBy('name')->get();
-        $categories = Category::with('printer')->orderBy('sort_order')->orderBy('name')->get();
-        $jobs = PrintJob::with(['printer', 'order'])->latest()->limit(20)->get();
+        $stations = [
+            'cashier' => Printer::cashier(),
+            'kitchen' => Printer::kitchen(),
+        ];
 
-        return view('printers.index', compact('printers', 'categories', 'jobs'));
-    }
+        $jobs = PrintJob::with(['printer', 'order'])->latest()->limit(30)->get();
 
-    public function updateCategory(Request $request, Category $category): RedirectResponse
-    {
-        $data = $request->validate([
-            'printer_id' => ['nullable', 'integer', 'exists:printers,id'],
-        ]);
-
-        $category->update(['printer_id' => $data['printer_id'] ?? null]);
-
-        ActivityLogger::log('printer_routing', 'Routing kategori '.$category->name.' diperbarui', $category, ['printer_id' => $category->printer_id]);
-
-        return back()->with('success', "Routing kategori {$category->name} diperbarui.");
+        return view('printers.index', compact('stations', 'jobs'));
     }
 
     public function testPrint(Printer $printer): RedirectResponse
     {
-        $this->print->createTestJob($printer);
+        $job = $this->print->createTestJob($printer);
 
         ActivityLogger::log('printer_test', 'Test print ke '.$printer->name, $printer);
 
-        return back()->with('success', "Test print dikirim ke {$printer->name} (status antrean).");
+        if ($printer->is_cashier_bluetooth) {
+            return back()->with('success', "Test print antre untuk {$printer->name}. Tablet kasir (RawBT) akan mengambilnya.");
+        }
+
+        $result = $this->worker->process($job->fresh());
+        $this->worker->heartbeat();
+
+        if ($result === 'printed') {
+            return back()->with('success', "Test print terkirim ke {$printer->name}.");
+        }
+
+        return back()->withErrors(['print' => "Test print ke {$printer->name} gagal: ".($job->fresh()->last_error ?? 'periksa koneksi printer.')]);
+    }
+
+    public function requeue(PrintJob $job): RedirectResponse
+    {
+        if ($job->status !== 'failed') {
+            return back()->withErrors(['print' => 'Hanya job gagal yang bisa dicetak ulang.']);
+        }
+
+        $this->worker->requeue($job);
+
+        $printer = $job->printer;
+        if ($printer && ! $printer->is_cashier_bluetooth) {
+            $this->worker->process($job->fresh());
+        }
+
+        ActivityLogger::log('print_requeue', 'Job cetak diulang', $job);
+
+        return back()->with('success', 'Job cetak dikirim ulang.');
+    }
+
+    public function refreshStatus(): RedirectResponse
+    {
+        $count = $this->worker->heartbeat();
+
+        return back()->with('success', "Status {$count} printer diperbarui.");
     }
 }

@@ -57,10 +57,29 @@
     </div>
 
     <h2 class="mt-6 text-base font-semibold text-espresso">Riwayat shift</h2>
+
+    @if (auth()->user()->isOwner())
+        <form method="GET" action="{{ route('shift.index') }}" class="mt-3 flex flex-wrap items-end gap-2">
+            <div>
+                <label class="label" for="history-kasir">Kasir</label>
+                <select id="history-kasir" name="user_id" class="input input-sm w-auto">
+                    <option value="">Semua kasir</option>
+                    @foreach ($cashiers as $cashier)
+                        <option value="{{ $cashier->id }}" @selected((string) request('user_id') === (string) $cashier->id)>{{ $cashier->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm"><x-icon name="search" :size="15" /> Tampilkan</button>
+        </form>
+    @endif
+
     <div class="card mt-3 overflow-x-auto">
         <table class="table">
             <thead>
                 <tr>
+                    @if (auth()->user()->isOwner())
+                        <th>Kasir</th>
+                    @endif
                     <th>Dibuka</th>
                     <th>Ditutup</th>
                     <th class="num">Modal</th>
@@ -72,8 +91,11 @@
             <tbody>
                 @forelse ($history as $shift)
                     <tr>
+                        @if (auth()->user()->isOwner())
+                            <td class="font-medium text-espresso">{{ $shift->user?->name ?? '-' }}</td>
+                        @endif
                         <td class="text-ink-soft">{{ $shift->opened_at->format('d/m/Y H:i') }}</td>
-                        <td class="text-ink-soft">{{ $shift->closed_at?->format('d/m/Y H:i') }}</td>
+                        <td class="text-ink-soft">{{ $shift->closed_at?->format('d/m/Y H:i') ?? 'Masih berjalan' }}</td>
                         <td class="num">Rp{{ number_format($shift->opening_cash, 0, ',', '.') }}</td>
                         <td class="num">Rp{{ number_format($shift->expected_cash ?? 0, 0, ',', '.') }}</td>
                         <td class="num">Rp{{ number_format($shift->closing_cash ?? 0, 0, ',', '.') }}</td>
@@ -84,9 +106,13 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="py-8 text-center text-ink-soft">Belum ada riwayat shift.</td></tr>
+                    <tr><td colspan="{{ auth()->user()->isOwner() ? 7 : 6 }}" class="py-8 text-center text-ink-soft">Belum ada riwayat shift.</td></tr>
                 @endforelse
             </tbody>
         </table>
+    </div>
+
+    <div class="mt-4">
+        {{ $history->links() }}
     </div>
 @endsection

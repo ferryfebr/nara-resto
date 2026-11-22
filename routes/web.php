@@ -7,6 +7,7 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PrinterController;
+use App\Http\Controllers\RawbtController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +24,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/', fn () => redirect()->route(Auth::user()->isOwner() ? 'dashboard' : 'pos.index'))->name('home');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+    Route::get('/pos/next-number', [PosController::class, 'nextNumber'])->name('pos.next-number');
     Route::post('/pos/order', [PosController::class, 'store'])->name('pos.order');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
@@ -43,6 +45,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/menu/{item}/toggle', [MenuController::class, 'toggle'])->name('menu.toggle');
 
+    Route::get('/print/rawbt/pull', [RawbtController::class, 'pull'])->name('print.rawbt.pull');
+    Route::post('/print/rawbt/{uuid}/ack', [RawbtController::class, 'ack'])->name('print.rawbt.ack');
+
     Route::middleware('role:owner')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -50,12 +55,15 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/menu', [MenuController::class, 'index'])->name('menu.index');
         Route::post('/menu/category', [MenuController::class, 'storeCategory'])->name('menu.category');
+        Route::put('/menu/category/{category}', [MenuController::class, 'updateCategory'])->name('menu.category.update');
+        Route::delete('/menu/category/{category}', [MenuController::class, 'destroyCategory'])->name('menu.category.destroy');
         Route::post('/menu/item', [MenuController::class, 'storeItem'])->name('menu.item');
         Route::put('/menu/{item}', [MenuController::class, 'update'])->name('menu.update');
         Route::delete('/menu/{item}', [MenuController::class, 'destroy'])->name('menu.destroy');
 
         Route::get('/printers', [PrinterController::class, 'index'])->name('printers.index');
-        Route::post('/printers/category/{category}', [PrinterController::class, 'updateCategory'])->name('printers.category');
+        Route::post('/printers/refresh', [PrinterController::class, 'refreshStatus'])->name('printers.refresh');
         Route::post('/printers/{printer}/test', [PrinterController::class, 'testPrint'])->name('printers.test');
+        Route::post('/printers/jobs/{job}/requeue', [PrinterController::class, 'requeue'])->name('printers.jobs.requeue');
     });
 });

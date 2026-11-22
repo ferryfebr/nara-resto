@@ -122,6 +122,10 @@ class OrderController extends Controller
     {
         $this->authorizeOrder($request, $order);
 
+        if ($order->status !== 'paid') {
+            return back()->withErrors(['print' => 'Struk hanya bisa dicetak ulang untuk transaksi lunas.']);
+        }
+
         $job = $this->print->createReceiptJob($order, null, true);
 
         if (! $job) {
