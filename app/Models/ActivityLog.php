@@ -51,6 +51,10 @@ class ActivityLog extends Model
             'printer_test' => 'Test print',
             'shift_opened' => 'Buka shift',
             'shift_closed' => 'Tutup shift',
+            'cashier_created' => 'Akun kasir baru',
+            'cashier_updated' => 'Akun kasir diubah',
+            'cashier_toggled' => 'Status akun kasir',
+            'cashier_deleted' => 'Akun kasir dihapus',
             'reservation_created' => 'Reservasi baru',
             'reservation_updated' => 'Ubah reservasi',
             'reservation_deleted' => 'Hapus reservasi',
@@ -61,7 +65,7 @@ class ActivityLog extends Model
     public function tone(): string
     {
         return match ($this->action) {
-            'login_failed', 'order_void', 'menu_deleted', 'reservation_deleted', 'category_deleted' => 'danger',
+            'login_failed', 'order_void', 'menu_deleted', 'reservation_deleted', 'category_deleted', 'cashier_deleted' => 'danger',
             'order_paid', 'login', 'shift_closed', 'reservation_created' => 'success',
             default => 'neutral',
         };

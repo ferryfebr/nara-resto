@@ -23,6 +23,11 @@ class User extends Authenticatable
         'last_login_at',
     ];
 
+    protected $attributes = [
+        'role' => 'kasir',
+        'is_active' => true,
+    ];
+
     protected $hidden = [
         'password',
         'pin_hash',

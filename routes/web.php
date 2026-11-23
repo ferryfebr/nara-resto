@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
@@ -52,6 +53,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::get('/log-aktivitas', [ActivityLogController::class, 'index'])->name('activity.index');
+
+        Route::get('/kasir', [CashierController::class, 'index'])->name('cashiers.index');
+        Route::post('/kasir', [CashierController::class, 'store'])->name('cashiers.store');
+        Route::put('/kasir/{cashier}', [CashierController::class, 'update'])->name('cashiers.update');
+        Route::post('/kasir/{cashier}/toggle', [CashierController::class, 'toggle'])->name('cashiers.toggle');
+        Route::delete('/kasir/{cashier}', [CashierController::class, 'destroy'])->name('cashiers.destroy');
 
         Route::get('/menu', [MenuController::class, 'index'])->name('menu.index');
         Route::post('/menu/category', [MenuController::class, 'storeCategory'])->name('menu.category');

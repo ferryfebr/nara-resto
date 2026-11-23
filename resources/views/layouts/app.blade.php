@@ -74,7 +74,7 @@
             <header class="border-b border-walnut-dark bg-espresso py-1 pl-0 pr-3 md:hidden">
                 <div class="flex items-center justify-between gap-2">
                     <a href="{{ route('dashboard') }}" class="flex h-10 min-w-0 flex-1 items-center justify-start" aria-label="Nara POS">
-                        <img src="{{ asset('logo-mobile.png') }}" alt="Nara POS" class="ml-[10px] h-[25px] w-auto max-w-none object-contain" />
+                        <img src="{{ asset('logo-mobile.png') }}" alt="Nara POS" class="h-[25px] w-auto max-w-none object-contain" />
                     </a>
                     <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                         @csrf
