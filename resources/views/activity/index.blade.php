@@ -3,13 +3,18 @@
 @section('title', 'Log aktivitas - Nara POS')
 
 @section('content')
-    <div>
-        <h1 class="font-display text-[28px] font-semibold text-espresso">Log aktivitas</h1>
-        <p class="mt-1 text-sm text-ink-soft">Jejak aksi penting: login, pesanan, pembatalan, cetak ulang, perubahan menu, dan lainnya.</p>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="font-display text-[28px] font-semibold text-espresso">Log aktivitas</h1>
+            <p class="mt-1 text-sm text-ink-soft">Jejak aksi penting: login, pesanan, pembatalan, cetak ulang, perubahan menu, dan lainnya.</p>
+        </div>
+        <a href="{{ route('activity.export', request()->query()) }}" class="btn btn-secondary btn-sm">
+            <x-icon name="copy" :size="15" /> Export Excel
+        </a>
     </div>
 
     <div class="card mt-4 p-4">
-        <form method="GET" action="{{ route('activity.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <form method="GxT" action="{{ route('activity.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <div>
                 <label class="label" for="action">Jenis aksi</label>
                 <select id="action" name="action" class="input input-sm">

@@ -140,7 +140,7 @@
 
             <div id="cash-section" class="mt-4">
                 <label class="label" for="cash-input">Uang diterima</label>
-                <input id="cash-input" type="number" min="0" step="1000" class="input tnum" placeholder="0">
+                <input id="cash-input" type="text" inputmode="numeric" data-rupiah class="input tnum" placeholder="0">
                 <div class="mt-2 flex flex-wrap gap-1.5">
                     <button type="button" data-cash="50000" class="rounded-md border border-line px-2.5 py-1 text-[12px] text-espresso hover:bg-sand">50.000</button>
                     <button type="button" data-cash="100000" class="rounded-md border border-line px-2.5 py-1 text-[12px] text-espresso hover:bg-sand">100.000</button>

@@ -118,6 +118,12 @@ class OrderService
 
         ActivityLogger::log('order_created', "Pesanan {$order->order_no} dibuat", $order, ['total' => $order->total], $user);
 
+        if ($order->id % 200 === 0) {
+            $guard = app(StorageGuard::class);
+            $guard->trimOrders();
+            $guard->trimActivityLogs();
+        }
+
         return $order;
     }
 

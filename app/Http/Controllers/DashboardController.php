@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\DailySummary;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\PrintJob;
+use App\Services\StorageGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,70 +44,85 @@ class DashboardController extends Controller
             [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
         }
 
-        $paidInRange = Order::where('status', 'paid')
-            ->when($from, fn ($q) => $q->where('paid_at', '>=', $from))
-            ->where('paid_at', '<=', $to);
+        // Pastikan ringkasan harian terbaru tersedia agar data lama tetap terhitung
+        // walau detail transaksinya sudah dipangkas auto-clean.
+        app(StorageGuard::class)->archiveDailySummaries(2);
 
-        $revenue = (int) (clone $paidInRange)->sum('total');
-        $ordersCount = (int) (clone $paidInRange)->count();
+        $summariesInRange = DailySummary::query()
+            ->when($from, fn ($q) => $q->whereDate('date', '>=', $from->toDateString()))
+            ->whereDate('date', '<=', $to->toDateString());
 
-        $soldByCategory = OrderItem::query()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->join('menu_items', 'menu_items.id', '=', 'order_items.menu_item_id')
-            ->join('categories', 'categories.id', '=', 'menu_items.category_id')
-            ->where('orders.status', 'paid')
-            ->where('orders.paid_at', '<=', $to)
-            ->when($from, fn ($q) => $q->where('orders.paid_at', '>=', $from))
-            ->where('order_items.status', 'active')
-            ->selectRaw('categories.id as category_id, SUM(order_items.qty) as qty')
-            ->groupBy('categories.id')
-            ->pluck('qty', 'category_id');
+        $revenue = (int) (clone $summariesInRange)->sum('revenue');
+        $ordersCount = (int) (clone $summariesInRange)->sum('orders_count');
+
+        $categoryQty = [];
+        $categoryRevenue = [];
+        $categoryNames = [];
+
+        foreach ((clone $summariesInRange)->get(['category_data']) as $summaryRow) {
+            foreach (($summaryRow->category_data ?? []) as $categoryRow) {
+                $categoryId = (int) ($categoryRow['id'] ?? 0);
+                $categoryQty[$categoryId] = ($categoryQty[$categoryId] ?? 0) + (int) ($categoryRow['qty'] ?? 0);
+                $categoryRevenue[$categoryId] = ($categoryRevenue[$categoryId] ?? 0) + (int) ($categoryRow['revenue'] ?? 0);
+                $categoryNames[$categoryId] = $categoryRow['name'] ?? ('#'.$categoryId);
+            }
+        }
+
+        $soldByCategory = collect($categoryQty);
 
         $categories = Category::orderBy('sort_order')->orderBy('name')->get();
 
-        $seriesStart = $from ? $from->copy()->startOfDay() : $this->firstPaidDay($to);
+        $seriesStart = $from ? $from->copy()->startOfDay() : $this->firstSummaryDay($to);
         $seriesStart = $seriesStart->greaterThan($to) ? $to->copy()->startOfDay() : $seriesStart;
         $spanDays = $seriesStart->diffInDays($to->copy()->startOfDay()) + 1;
 
         $series = [];
         if ($spanDays <= 31) {
+            $daily = DailySummary::query()
+                ->whereDate('date', '>=', $seriesStart->toDateString())
+                ->whereDate('date', '<=', $to->toDateString())
+                ->pluck('revenue', 'date')
+                ->mapWithKeys(fn ($value, $key) => [substr((string) $key, 0, 10) => (int) $value]);
+
             for ($i = 0; $i < $spanDays; $i++) {
                 $day = $seriesStart->copy()->addDays($i);
                 $series[] = [
                     'label' => $day->translatedFormat('D'),
                     'date' => $day->format('d/m'),
-                    'value' => (int) Order::where('status', 'paid')
-                        ->whereBetween('paid_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
-                        ->sum('total'),
+                    'value' => (int) ($daily[$day->format('Y-m-d')] ?? 0),
                 ];
             }
         } else {
+            $parts = DB::connection()->getDriverName() === 'sqlite'
+                ? "strftime('%Y-%m', date)"
+                : "DATE_FORMAT(date, '%Y-%m')";
+
+            $monthly = DailySummary::query()
+                ->whereDate('date', '>=', $seriesStart->toDateString())
+                ->whereDate('date', '<=', $to->toDateString())
+                ->selectRaw("{$parts} as ym, SUM(revenue) as revenue")
+                ->groupBy('ym')
+                ->pluck('revenue', 'ym');
+
             $cursor = $seriesStart->copy()->startOfMonth();
             while ($cursor->lessThanOrEqualTo($to)) {
-                $monthStart = $cursor->copy()->startOfMonth();
-                $monthEnd = $cursor->copy()->endOfMonth()->greaterThan($to) ? $to->copy() : $cursor->copy()->endOfMonth();
+                $key = $cursor->format('Y-m');
                 $series[] = [
-                    'label' => $monthStart->translatedFormat('M'),
-                    'date' => $monthStart->format('m/Y'),
-                    'value' => (int) Order::where('status', 'paid')
-                        ->whereBetween('paid_at', [$monthStart, $monthEnd])
-                        ->sum('total'),
+                    'label' => $cursor->translatedFormat('M'),
+                    'date' => $cursor->format('m/Y'),
+                    'value' => (int) ($monthly[$key] ?? 0),
                 ];
                 $cursor->addMonth();
             }
         }
 
-        $byCategory = OrderItem::query()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->join('menu_items', 'menu_items.id', '=', 'order_items.menu_item_id')
-            ->join('categories', 'categories.id', '=', 'menu_items.category_id')
-            ->where('orders.status', 'paid')
-            ->where('orders.paid_at', '<=', $to)
-            ->when($from, fn ($q) => $q->where('orders.paid_at', '>=', $from))
-            ->select('categories.name', DB::raw('SUM(order_items.unit_price * order_items.qty) as total'))
-            ->groupBy('categories.name')
-            ->orderByDesc('total')
-            ->get();
+        $byCategory = collect($categoryRevenue)
+            ->map(fn ($total, $categoryId) => (object) [
+                'name' => $categoryNames[$categoryId] ?? ('#'.$categoryId),
+                'total' => (int) $total,
+            ])
+            ->sortByDesc('total')
+            ->values();
 
         $recentOrders = Order::with('cashier')->latest('opened_at')->limit(8)->get();
         $failedJobs = PrintJob::where('status', 'failed')->count();
@@ -133,9 +149,9 @@ class DashboardController extends Controller
         ));
     }
 
-    private function firstPaidDay(Carbon $to): Carbon
+    private function firstSummaryDay(Carbon $to): Carbon
     {
-        $first = Order::where('status', 'paid')->min('paid_at');
+        $first = DailySummary::min('date');
         if (! $first) {
             return $to->copy()->startOfDay();
         }

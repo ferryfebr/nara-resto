@@ -4,26 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\ExcelExport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityLogController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = [
-            'action' => $request->query('action'),
-            'user_id' => $request->query('user_id'),
-            'from' => $request->date('from')?->format('Y-m-d'),
-            'to' => $request->date('to')?->format('Y-m-d'),
-        ];
+        $filters = $this->filters($request);
 
-        $logs = ActivityLog::query()
-            ->with('user')
-            ->when($filters['action'], fn ($q) => $q->where('action', $filters['action']))
-            ->when($filters['user_id'], fn ($q) => $q->where('user_id', $filters['user_id']))
-            ->when($filters['from'], fn ($q) => $q->where('created_at', '>=', $filters['from'].' 00:00:00'))
-            ->when($filters['to'], fn ($q) => $q->where('created_at', '<=', $filters['to'].' 23:59:59'))
+        $logs = $this->query($filters)
             ->latest('created_at')
             ->paginate(30)
             ->withQueryString();
@@ -53,6 +45,8 @@ class ActivityLogController extends Controller
             'cashier_updated' => 'Akun kasir diubah',
             'cashier_toggled' => 'Status akun kasir diubah',
             'cashier_deleted' => 'Akun kasir dihapus',
+            'storage_settings_updated' => 'Batas storage diubah',
+            'storage_autoclean_run' => 'Auto-clean dijalankan',
             'reservation_created' => 'Reservasi baru',
             'reservation_updated' => 'Reservasi diubah',
             'reservation_deleted' => 'Reservasi dihapus',
@@ -64,5 +58,59 @@ class ActivityLogController extends Controller
         $users = User::orderBy('name')->get();
 
         return view('activity.index', compact('logs', 'actions', 'actionOptions', 'users', 'filters'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $this->filters($request);
+
+        $rows = $this->query($filters)
+            ->reorder()
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ActivityLog $log) => [
+                $log->created_at?->format('Y-m-d H:i:s'),
+                $log->user?->name ?? 'Sistem',
+                $log->actionLabel(),
+                $log->description,
+                $log->ip ?? '-',
+            ])
+            ->all();
+
+        return ExcelExport::download(
+            'log-aktivitas-'.now()->format('Ymd-His').'.xlsx',
+            'Log Aktivitas',
+            [
+                ['header' => 'Waktu', 'width' => 20],
+                ['header' => 'Pengguna', 'width' => 22],
+                ['header' => 'Aksi', 'width' => 24],
+                ['header' => 'Keterangan', 'width' => 55, 'wrap' => true],
+                ['header' => 'IP', 'width' => 18],
+            ],
+            $rows,
+        );
+    }
+
+    /**
+     * @return array{action:?string, user_id:?string, from:?string, to:?string}
+     */
+    private function filters(Request $request): array
+    {
+        return [
+            'action' => $request->query('action'),
+            'user_id' => $request->query('user_id'),
+            'from' => $request->date('from')?->format('Y-m-d'),
+            'to' => $request->date('to')?->format('Y-m-d'),
+        ];
+    }
+
+    private function query(array $filters)
+    {
+        return ActivityLog::query()
+            ->with('user')
+            ->when($filters['action'], fn ($q) => $q->where('action', $filters['action']))
+            ->when($filters['user_id'], fn ($q) => $q->where('user_id', $filters['user_id']))
+            ->when($filters['from'], fn ($q) => $q->where('created_at', '>=', $filters['from'].' 00:00:00'))
+            ->when($filters['to'], fn ($q) => $q->where('created_at', '<=', $filters['to'].' 23:59:59'));
     }
 }

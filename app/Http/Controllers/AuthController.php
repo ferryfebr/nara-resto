@@ -14,6 +14,13 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function home(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        return redirect()->route($user->isOwner() ? 'dashboard' : 'pos.index');
+    }
+
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {

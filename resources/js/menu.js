@@ -37,7 +37,7 @@ document.querySelectorAll('[data-variant-editor]').forEach((form) => {
         row.dataset.variantRow = '';
         row.innerHTML = `
             <input name="variants[${next}][name]" class="input input-sm flex-1" placeholder="Nama varian" maxlength="40">
-            <input name="variants[${next}][price]" type="number" min="0" step="500" class="input input-sm w-24 tnum" placeholder="Harga">
+            <input name="variants[${next}][price]" type="text" inputmode="numeric" data-rupiah class="input input-sm w-24 tnum" placeholder="Harga">
             <button type="button" data-remove-variant class="btn btn-danger btn-sm" aria-label="Hapus varian">Hapus</button>
         `;
         next++;

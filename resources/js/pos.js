@@ -296,6 +296,7 @@ document.querySelectorAll('[data-method]').forEach((button) => {
 document.querySelectorAll('[data-cash]').forEach((button) => {
     button.addEventListener('click', () => {
         cashInput.value = button.dataset.cash;
+        window.formatRupiahInput?.(cashInput);
         updateChange();
     });
 });
@@ -308,9 +309,13 @@ cashInput?.addEventListener('keydown', (event) => {
     }
 });
 
+function readCash() {
+    return Number(String(cashInput?.value ?? '').replace(/[^\d]/g, '')) || 0;
+}
+
 function updateChange() {
     const total = [...cart.values()].reduce((sum, line) => sum + line.price * line.qty, 0);
-    const cash = Number(cashInput.value || 0);
+    const cash = readCash();
     payState.cash = cash;
     changeEl.textContent = rupiah(Math.max(0, cash - total));
 }
@@ -579,14 +584,14 @@ payPreview?.addEventListener('click', async () => {
         orderNo,
         method: payState.method,
         paid: true,
-        cash: Number(cashInput.value || 0),
+        cash: readCash(),
     });
 });
 
 payConfirm?.addEventListener('click', () => {
     if (payState.method === 'cash') {
         const total = [...cart.values()].reduce((sum, line) => sum + line.price * line.qty, 0);
-        if (Number(cashInput.value || 0) < total) {
+        if (readCash() < total) {
             toast('Uang tunai kurang dari total.', 'danger');
             return;
         }
@@ -615,7 +620,7 @@ async function submitOrder(withPayment) {
         })),
         pay: withPayment,
         method: withPayment ? payState.method : null,
-        cash_received: withPayment && payState.method === 'cash' ? Number(cashInput.value || 0) : null,
+        cash_received: withPayment && payState.method === 'cash' ? readCash() : null,
     };
 
     setBusy(true);

@@ -11,7 +11,7 @@ use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\RawbtController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\ShiftController;
-use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\StorageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -21,8 +21,8 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware('auth')->group(function () {
-    Route::get('/', fn () => redirect()->route(Auth::user()->isOwner() ? 'dashboard' : 'pos.index'))->name('home');
+Route::middleware(['auth', 'role'])->group(function () {
+    Route::get('/', [AuthController::class, 'home'])->name('home');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::get('/pos/next-number', [PosController::class, 'nextNumber'])->name('pos.next-number');
@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/reservasi/{reservation}', [ReservationController::class, 'destroy'])->name('reservations.destroy');
 
     Route::get('/shift', [ShiftController::class, 'index'])->name('shift.index');
+    Route::get('/shift/export', [ShiftController::class, 'export'])->name('shift.export');
     Route::post('/shift/open', [ShiftController::class, 'open'])->name('shift.open');
     Route::post('/shift/close', [ShiftController::class, 'close'])->name('shift.close');
 
@@ -53,12 +54,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::get('/log-aktivitas', [ActivityLogController::class, 'index'])->name('activity.index');
+        Route::get('/log-aktivitas/export', [ActivityLogController::class, 'export'])->name('activity.export');
 
         Route::get('/kasir', [CashierController::class, 'index'])->name('cashiers.index');
         Route::post('/kasir', [CashierController::class, 'store'])->name('cashiers.store');
         Route::put('/kasir/{cashier}', [CashierController::class, 'update'])->name('cashiers.update');
         Route::post('/kasir/{cashier}/toggle', [CashierController::class, 'toggle'])->name('cashiers.toggle');
         Route::delete('/kasir/{cashier}', [CashierController::class, 'destroy'])->name('cashiers.destroy');
+
+        Route::get('/storage', [StorageController::class, 'index'])->name('storage.index');
+        Route::post('/storage/run', [StorageController::class, 'run'])->name('storage.run');
+        Route::get('/storage/export/aktivitas', [StorageController::class, 'exportActivity'])->name('storage.export.activity');
+        Route::get('/storage/export/transaksi', [StorageController::class, 'exportOrders'])->name('storage.export.orders');
+        Route::get('/storage/export/ringkasan', [StorageController::class, 'exportSummaries'])->name('storage.export.summaries');
+        Route::get('/storage/export/shift', [StorageController::class, 'exportShifts'])->name('storage.export.shifts');
 
         Route::get('/menu', [MenuController::class, 'index'])->name('menu.index');
         Route::post('/menu/category', [MenuController::class, 'storeCategory'])->name('menu.category');

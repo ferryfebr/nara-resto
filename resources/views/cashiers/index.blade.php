@@ -27,7 +27,7 @@
                 </div>
                 <div>
                     <label class="label" for="new-password">Password</label>
-                    <input id="new-password" name="password" type="password" class="input input-sm" placeholder="Min. 6 karakter" required minlength="6">
+                    <input id="new-password" name="password" type="password" class="input input-sm" placeholder="Min. 8 karakter" required minlength="8">
                 </div>
                 <input type="hidden" name="is_active" value="0">
                 <label class="col-span-2 flex items-center gap-2 text-sm text-espresso">
@@ -80,7 +80,7 @@
                                     @method('PUT')
                                     <input name="name" value="{{ $cashier->name }}" class="input input-sm" required maxlength="80">
                                     <input name="username" value="{{ $cashier->username }}" class="input input-sm" required maxlength="50">
-                                    <input name="password" type="password" class="input input-sm" placeholder="Password baru (opsional)" minlength="6">
+                                    <input name="password" type="password" class="input input-sm" placeholder="Password baru (opsional)" minlength="8">
                                     <input type="hidden" name="is_active" value="0">
                                     <label class="flex items-center gap-2 text-sm text-espresso">
                                         <input type="checkbox" name="is_active" value="1" @checked($cashier->is_active) class="h-4 w-4 rounded border-line">

@@ -22,7 +22,7 @@ class ActivityLogger
         $request = request();
         $actor = $user ?? Auth::user();
 
-        return ActivityLog::create([
+        $log = ActivityLog::create([
             'user_id' => $actor?->id,
             'action' => $action,
             'description' => $description,
@@ -32,5 +32,13 @@ class ActivityLogger
             'ip' => $request?->ip(),
             'user_agent' => $request ? substr((string) $request->userAgent(), 0, 255) : null,
         ]);
+
+        if ($log->id % 200 === 0) {
+            $guard = app(StorageGuard::class);
+            $guard->trimActivityLogs();
+            $guard->trimOrders();
+        }
+
+        return $log;
     }
 }

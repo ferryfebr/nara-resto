@@ -23,7 +23,7 @@ class CashierController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:6', 'max:72'],
+            'password' => ['required', 'string', 'min:8', 'max:72'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -47,7 +47,7 @@ class CashierController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users', 'username')->ignore($cashier->id)],
-            'password' => ['nullable', 'string', 'min:6', 'max:72'],
+            'password' => ['nullable', 'string', 'min:8', 'max:72'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 

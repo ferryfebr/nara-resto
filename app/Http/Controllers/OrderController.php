@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Services\ActivityLogger;
 use App\Services\OrderService;
 use App\Services\PrintService;
+use App\Support\ExcelExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -56,32 +57,40 @@ class OrderController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $filters = $this->completedFilters($request);
-        $rows = $this->completedQuery($request, $filters)->with(['cashier', 'payments', 'items'])->latest('opened_at')->get();
+        $orders = $this->completedQuery($request, $filters)->with(['cashier', 'payments', 'items'])->latest('opened_at')->get();
 
-        $filename = 'transaksi-'.$filters['from'].'-sd-'.$filters['to'].'.csv';
+        $rows = $orders->map(fn (Order $order) => [
+            $order->order_no,
+            $order->opened_at?->format('Y-m-d'),
+            $order->opened_at?->format('H:i'),
+            $order->cashier?->name,
+            $order->type,
+            $order->table_label ?: $order->queue_no,
+            $order->status,
+            $order->payments->pluck('method')->unique()->join('+') ?: '-',
+            $order->items->sum('qty'),
+            $order->subtotal,
+            $order->total,
+        ])->all();
 
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['No Order', 'Tanggal', 'Jam', 'Kasir', 'Tipe', 'Meja/Antrian', 'Status', 'Metode Bayar', 'Jumlah Item', 'Subtotal', 'Total']);
-
-            foreach ($rows as $order) {
-                fputcsv($out, [
-                    $order->order_no,
-                    $order->opened_at?->format('Y-m-d'),
-                    $order->opened_at?->format('H:i'),
-                    $order->cashier?->name,
-                    $order->type,
-                    $order->table_label ?: $order->queue_no,
-                    $order->status,
-                    $order->payments->pluck('method')->unique()->join('+') ?: '-',
-                    $order->items->sum('qty'),
-                    $order->subtotal,
-                    $order->total,
-                ]);
-            }
-
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv']);
+        return ExcelExport::download(
+            'transaksi-'.$filters['from'].'-sd-'.$filters['to'].'.xlsx',
+            'Transaksi',
+            [
+                ['header' => 'No Order', 'width' => 20],
+                ['header' => 'Tanggal', 'width' => 12],
+                ['header' => 'Jam', 'width' => 8],
+                ['header' => 'Kasir', 'width' => 22],
+                ['header' => 'Tipe', 'width' => 12],
+                ['header' => 'Meja/Antrian', 'width' => 14],
+                ['header' => 'Status', 'width' => 10],
+                ['header' => 'Metode Bayar', 'width' => 14],
+                ['header' => 'Jumlah Item', 'width' => 12],
+                ['header' => 'Subtotal', 'width' => 16, 'format' => '#,##0'],
+                ['header' => 'Total', 'width' => 16, 'format' => '#,##0'],
+            ],
+            $rows,
+        );
     }
 
     public function pay(Request $request, Order $order): RedirectResponse

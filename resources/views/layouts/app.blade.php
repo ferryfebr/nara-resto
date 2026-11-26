@@ -19,6 +19,8 @@
             ['route' => 'reservations.index', 'label' => 'Reservasi', 'icon' => 'calendar'],
             ['route' => 'menu.index', 'label' => 'Menu', 'icon' => 'menu'],
             ['route' => 'printers.index', 'label' => 'Printer', 'icon' => 'printer'],
+            ['route' => 'cashiers.index', 'label' => 'Akun kasir', 'icon' => 'user'],
+            ['route' => 'storage.index', 'label' => 'Storage', 'icon' => 'activity'],
             ['route' => 'shift.index', 'label' => 'Shift', 'icon' => 'shift'],
         ];
         $kasirNav = [
@@ -30,6 +32,9 @@
         ];
         $nav = $user->isOwner() ? $ownerNav : $kasirNav;
         $failedPrint = \App\Models\PrintJob::where('status', 'failed')->count();
+        $storageStats = $user->isOwner()
+            ? \Illuminate\Support\Facades\Cache::remember('storage_stats', 60, fn () => app(\App\Services\StorageGuard::class)->stats())
+            : null;
     @endphp
 
     <div class="flex min-h-screen">
@@ -38,7 +43,38 @@
                 <img src="{{ asset('logo.png') }}" alt="Nara POS" class="h-auto w-[120px] max-w-full object-contain" />
             </a>
 
-            <nav class="mt-8 flex-1 space-y-1 overflow-y-auto">
+            @if ($user->isOwner() && $storageStats)
+                @php
+                    $logPct = min(100, (int) round($storageStats['activity_logs'] / max(1, $storageStats['activity_limit']) * 100));
+                    $orderPct = min(100, (int) round($storageStats['orders'] / max(1, $storageStats['order_limit']) * 100));
+                    $shiftPct = min(100, (int) round($storageStats['shifts'] / max(1, $storageStats['shift_limit']) * 100));
+                @endphp
+                <a href="{{ route('storage.index') }}" class="mt-6 block rounded-lg border border-white/15 bg-white/10 px-3 py-2.5 transition hover:bg-white/15" aria-label="Storage & auto-clean">
+                    <div class="flex items-center justify-between text-[12px] text-white">
+                        <span>Kuota log aktivitas</span>
+                        <span class="tnum font-semibold text-white">{{ number_format($storageStats['activity_logs'], 0, ',', '.') }}/{{ number_format($storageStats['activity_limit'], 0, ',', '.') }}</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white/25">
+                        <div class="h-full rounded-full {{ $logPct >= 90 ? 'bg-danger' : 'bg-gold-soft' }}" style="width: {{ max(2, $logPct) }}%"></div>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between text-[12px] text-white">
+                        <span>Kuota transaksi selesai</span>
+                        <span class="tnum font-semibold text-white">{{ number_format($storageStats['orders'], 0, ',', '.') }}/{{ number_format($storageStats['order_limit'], 0, ',', '.') }}</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white/25">
+                        <div class="h-full rounded-full {{ $orderPct >= 90 ? 'bg-danger' : 'bg-gold-soft' }}" style="width: {{ max(2, $orderPct) }}%"></div>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between text-[12px] text-white">
+                        <span>Kuota riwayat shift</span>
+                        <span class="tnum font-semibold text-white">{{ number_format($storageStats['shifts'], 0, ',', '.') }}/{{ number_format($storageStats['shift_limit'], 0, ',', '.') }}</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white/25">
+                        <div class="h-full rounded-full {{ $shiftPct >= 90 ? 'bg-danger' : 'bg-gold-soft' }}" style="width: {{ max(2, $shiftPct) }}%"></div>
+                    </div>
+                </a>
+            @endif
+
+            <nav class="mt-6 flex-1 space-y-1 overflow-y-auto">
                 @foreach ($nav as $item)
                     <a href="{{ route($item['route']) }}"
                        class="nav-link {{ request()->routeIs($item['route']) ? 'nav-link-active' : '' }}">

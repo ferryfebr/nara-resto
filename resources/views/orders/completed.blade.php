@@ -6,10 +6,10 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="font-display text-[28px] font-semibold text-espresso">Pesanan selesai</h1>
-            <p class="mt-1 text-sm text-ink-soft">Rekap transaksi lunas dan batal. Bisa di-export ke CSV.</p>
+            <p class="mt-1 text-sm text-ink-soft">Rekap transaksi lunas dan batal. Bisa di-export ke Excel (.xlsx).</p>
         </div>
         <a href="{{ route('orders.export', request()->query()) }}" class="btn btn-primary btn-sm">
-            <x-icon name="copy" :size="16" /> Export CSV
+            <x-icon name="copy" :size="16" /> Export Excel
         </a>
     </div>
 

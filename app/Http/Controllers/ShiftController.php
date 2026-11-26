@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Payment;
 use App\Models\Shift;
 use App\Services\ActivityLogger;
+use App\Support\ExcelExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ShiftController extends Controller
 {
@@ -42,6 +44,44 @@ class ShiftController extends Controller
         }
 
         return view('shift.index', compact('active', 'history', 'cashIn', 'cashiers'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+
+        $query = Shift::with('user');
+
+        if ($user->isOwner()) {
+            $query->when($request->integer('user_id'), fn ($q, $userId) => $q->where('user_id', $userId));
+        } else {
+            $query->where('user_id', $user->id);
+        }
+
+        $rows = $query->orderBy('opened_at')->get()->map(fn (Shift $shift) => [
+            $shift->user?->name ?? '-',
+            $shift->opened_at?->format('Y-m-d H:i'),
+            $shift->closed_at?->format('Y-m-d H:i') ?? 'Masih berjalan',
+            $shift->opening_cash,
+            $shift->expected_cash ?? 0,
+            $shift->closing_cash ?? 0,
+            $shift->variance ?? 0,
+        ])->all();
+
+        return ExcelExport::download(
+            'riwayat-shift-'.now()->format('Ymd-His').'.xlsx',
+            'Riwayat Shift',
+            [
+                ['header' => 'Kasir', 'width' => 22],
+                ['header' => 'Dibuka', 'width' => 18],
+                ['header' => 'Ditutup', 'width' => 18],
+                ['header' => 'Modal Awal', 'width' => 16, 'format' => '#,##0'],
+                ['header' => 'Kas Seharusnya', 'width' => 16, 'format' => '#,##0'],
+                ['header' => 'Kas Dihitung', 'width' => 16, 'format' => '#,##0'],
+                ['header' => 'Selisih', 'width' => 14, 'format' => '#,##0;[Red]-#,##0'],
+            ],
+            $rows,
+        );
     }
 
     public function open(Request $request): RedirectResponse

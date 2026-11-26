@@ -31,7 +31,7 @@
                 <form method="POST" action="{{ route('shift.close') }}" class="mt-4 space-y-2">
                     @csrf
                     <label class="label" for="closing_cash">Uang tunai dihitung</label>
-                    <input id="closing_cash" name="closing_cash" type="number" min="0" step="1000" class="input tnum" placeholder="0" required>
+                    <input id="closing_cash" name="closing_cash" type="text" inputmode="numeric" data-rupiah class="input tnum" placeholder="0" required>
                     <button type="submit" class="btn btn-primary w-full">Tutup shift</button>
                 </form>
             @else
@@ -39,7 +39,7 @@
                 <form method="POST" action="{{ route('shift.open') }}" class="mt-4 space-y-2">
                     @csrf
                     <label class="label" for="opening_cash">Modal awal</label>
-                    <input id="opening_cash" name="opening_cash" type="number" min="0" step="1000" class="input tnum" placeholder="0" required>
+                    <input id="opening_cash" name="opening_cash" type="text" inputmode="numeric" data-rupiah class="input tnum" placeholder="0" required>
                     <button type="submit" class="btn btn-primary w-full">Buka shift</button>
                 </form>
             @endif
@@ -56,10 +56,15 @@
         </div>
     </div>
 
-    <h2 class="mt-6 text-base font-semibold text-espresso">Riwayat shift</h2>
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-semibold text-espresso">Riwayat shift</h2>
+        <a href="{{ route('shift.export', request()->only('user_id')) }}" class="btn btn-secondary btn-sm">
+            <x-icon name="copy" :size="15" /> Export Excel
+        </a>
+    </div>
 
     @if (auth()->user()->isOwner())
-        <form method="GET" action="{{ route('shift.index') }}" class="mt-3 flex flex-wrap items-end gap-2">
+        <form method="GxT" action="{{ route('shift.index') }}" class="mt-3 flex flex-wrap items-end gap-2">
             <div>
                 <label class="label" for="history-kasir">Kasir</label>
                 <select id="history-kasir" name="user_id" class="input input-sm w-auto">

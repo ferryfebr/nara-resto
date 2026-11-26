@@ -55,6 +55,8 @@ class ActivityLog extends Model
             'cashier_updated' => 'Akun kasir diubah',
             'cashier_toggled' => 'Status akun kasir',
             'cashier_deleted' => 'Akun kasir dihapus',
+            'storage_settings_updated' => 'Batas storage diubah',
+            'storage_autoclean_run' => 'Auto-clean dijalankan',
             'reservation_created' => 'Reservasi baru',
             'reservation_updated' => 'Ubah reservasi',
             'reservation_deleted' => 'Hapus reservasi',

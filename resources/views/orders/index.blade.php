@@ -79,7 +79,7 @@
                                 <option value="card">Kartu</option>
                                 <option value="transfer">Transfer</option>
                             </select>
-                            <input name="cash_received" type="number" min="{{ $order->total }}" step="1000" class="input input-sm tnum" placeholder="Uang tunai diterima">
+                            <input name="cash_received" type="text" inputmode="numeric" data-rupiah class="input input-sm tnum" placeholder="Uang tunai diterima">
                             <button type="submit" class="btn btn-primary btn-sm w-full">Lunasi Rp{{ number_format($order->total, 0, ',', '.') }}</button>
                         </form>
                     </details>

@@ -38,7 +38,7 @@
                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                     @endforeach
                 </select>
-                <input name="price" type="number" min="0" step="500" class="input input-sm tnum" placeholder="Harga dasar" required>
+                <input name="price" type="text" inputmode="numeric" data-rupiah class="input input-sm tnum" placeholder="Harga dasar" required>
 
                 <div class="col-span-2 mt-1">
                     <p class="label">Varian / ukuran (opsional)</p>
@@ -130,7 +130,7 @@
                                                 @method('PUT')
                                                 <input type="hidden" name="variants_managed" value="1">
                                                 <input name="name" value="{{ $item->name }}" class="input input-sm" required maxlength="80">
-                                                <input name="price" type="number" min="0" step="500" value="{{ $item->price }}" class="input input-sm tnum" required>
+                                                <input name="price" type="text" inputmode="numeric" data-rupiah value="{{ $item->price }}" class="input input-sm tnum" required>
                                                 <select name="category_id" class="input input-sm">
                                                     @foreach ($categories as $option)
                                                         <option value="{{ $option->id }}" @selected($option->id === $item->category_id)>{{ $option->name }}</option>
@@ -144,7 +144,7 @@
                                                             <div data-variant-row class="flex gap-2">
                                                                 <input type="hidden" name="variants[{{ $loop->index }}][id]" value="{{ $variant->id }}">
                                                                 <input name="variants[{{ $loop->index }}][name]" value="{{ $variant->name }}" class="input input-sm flex-1" placeholder="Nama varian" maxlength="40">
-                                                                <input name="variants[{{ $loop->index }}][price]" type="number" min="0" step="500" value="{{ $variant->price }}" class="input input-sm w-24 tnum" placeholder="Harga">
+                                                                <input name="variants[{{ $loop->index }}][price]" type="text" inputmode="numeric" data-rupiah value="{{ $variant->price }}" class="input input-sm w-24 tnum" placeholder="Harga">
                                                                 <button type="button" data-remove-variant class="btn btn-danger btn-sm" aria-label="Hapus varian">Hapus</button>
                                                             </div>
                                                         @endforeach
@@ -181,7 +181,7 @@
     <template id="variant-template">
         <div class="flex gap-2">
             <input name="variants[__INDEX__][name]" class="input input-sm flex-1" placeholder="Nama varian (mis. Jumbo)">
-            <input name="variants[__INDEX__][price]" type="number" min="0" step="500" class="input input-sm w-28 tnum" placeholder="Harga">
+            <input name="variants[__INDEX__][price]" type="text" inputmode="numeric" data-rupiah class="input input-sm w-28 tnum" placeholder="Harga">
             <button type="button" data-remove-variant class="btn btn-danger btn-sm" aria-label="Hapus varian">Hapus</button>
         </div>
     </template>
