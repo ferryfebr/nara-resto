@@ -46,10 +46,15 @@ class PrintWorker
      */
     public function claimDue(string $agentName, int $limit = 20): Collection
     {
+        if (config('printing.bridge.enabled') || ! config('printing.lan_from_server')) {
+            return collect();
+        }
+
         return DB::transaction(function () use ($agentName, $limit) {
             $due = PrintJob::query()
                 ->where('status', 'pending')
                 ->whereNotNull('payload')
+                ->whereHas('printer', fn ($q) => $q->where('is_cashier_bluetooth', false))
                 ->where(function ($q) {
                     $q->whereNull('next_attempt_at')
                         ->orWhere('next_attempt_at', '<=', now());

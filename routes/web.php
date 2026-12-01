@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\PrintBridgeTestController;
 use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\RawbtController;
 use App\Http\Controllers\ReservationController;
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'role'])->group(function () {
 
     Route::post('/menu/{item}/toggle', [MenuController::class, 'toggle'])->name('menu.toggle');
 
+    Route::get('/printbridge/test', [PrintBridgeTestController::class, 'show'])->name('printbridge.test');
     Route::get('/print/rawbt/pull', [RawbtController::class, 'pull'])->name('print.rawbt.pull');
     Route::post('/print/rawbt/{uuid}/ack', [RawbtController::class, 'ack'])->name('print.rawbt.ack');
 

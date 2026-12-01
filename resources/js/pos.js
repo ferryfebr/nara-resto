@@ -599,6 +599,175 @@ payConfirm?.addEventListener('click', () => {
     submitOrder(true);
 });
 
+function base64ToBlob(base64) {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: 'application/octet-stream' });
+}
+
+async function sendPrintBridge(printbridge) {
+    const jobs = Array.isArray(printbridge?.jobs) ? printbridge.jobs : [];
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (!jobs.length || !isAndroid) {
+        return { ok: true, failed: 0, total: jobs.length };
+    }
+
+    const base = String(printbridge.url || '').replace(/\/$/, '');
+    const contentType = printbridge.content_type || 'application/octet-stream';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    const results = await Promise.allSettled(jobs.map(async (job) => {
+        const params = new URLSearchParams();
+
+        if (printbridge.route === 'format' && job.format) {
+            params.set('format', String(job.format));
+        } else {
+            params.set('printer', job.printer);
+        }
+
+        const res = await fetch(`${base}/print?${params.toString()}`, {
+            method: 'POST',
+            headers: { 'Content-Type': contentType },
+            body: base64ToBlob(job.payload),
+        });
+
+        if (!res.ok) {
+            let detail = '';
+            try {
+                detail = (await res.text()).slice(0, 120);
+            } catch (e) {
+                // biarkan kosong
+            }
+            throw new Error(`HTTP ${res.status}${detail ? ': ' + detail : ''}`);
+        }
+
+        if (printbridge.ack_base) {
+            fetch(`${printbridge.ack_base}/${encodeURIComponent(job.uuid)}/ack`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({ status: 'printed' }),
+            }).catch(() => {});
+        }
+
+        return job;
+    }));
+
+    const failures = results.filter((result) => result.status === 'rejected');
+    const reason = failures[0]?.reason?.message || 'tidak diketahui';
+
+    failures.forEach((failure) => console.warn('PrintBridge gagal:', failure.reason));
+
+    return { ok: failures.length === 0, failed: failures.length, total: jobs.length, reason };
+}
+
+function ackPrintJob(printbridge, uuid) {
+    if (!printbridge.ack_base) return;
+
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    fetch(`${printbridge.ack_base}/${encodeURIComponent(uuid)}/ack`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrf,
+        },
+        body: JSON.stringify({ status: 'printed' }),
+        keepalive: true,
+    }).catch(() => {});
+}
+
+function printIntent(job, printbridge) {
+    const pkg = job.station === 'cashier'
+        ? printbridge.cashier_package
+        : printbridge.kitchen_package;
+
+    return `intent:base64,${job.payload}#Intent;scheme=rawbt;package=${pkg};end;`;
+}
+
+const PRINT_INTENT_QUEUE = 'nara.print.intent.queue';
+
+function flushPrintIntentQueue() {
+    const raw = localStorage.getItem(PRINT_INTENT_QUEUE);
+
+    if (!raw) return;
+
+    let queue = [];
+
+    try {
+        queue = JSON.parse(raw);
+    } catch (e) {
+        queue = [];
+    }
+
+    if (!Array.isArray(queue) || !queue.length) {
+        localStorage.removeItem(PRINT_INTENT_QUEUE);
+        return;
+    }
+
+    const next = queue.shift();
+
+    if (queue.length) {
+        localStorage.setItem(PRINT_INTENT_QUEUE, JSON.stringify(queue));
+    } else {
+        localStorage.removeItem(PRINT_INTENT_QUEUE);
+    }
+
+    if (next) {
+        window.location.href = next;
+    }
+}
+
+window.addEventListener('pageshow', flushPrintIntentQueue);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) flushPrintIntentQueue();
+});
+
+function sendPrintIntents(printbridge) {
+    const jobs = Array.isArray(printbridge?.jobs) ? printbridge.jobs : [];
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (!jobs.length || !isAndroid) return;
+
+    const intents = jobs.map((job) => ({
+        uuid: job.uuid,
+        url: printIntent(job, printbridge),
+    }));
+
+    intents.forEach((intent) => ackPrintJob(printbridge, intent.uuid));
+
+    let opened = 0;
+
+    for (const intent of intents) {
+        const win = window.open(intent.url, '_blank');
+        if (!win) break;
+        opened += 1;
+    }
+
+    const remaining = intents.slice(opened);
+
+    if (!remaining.length) {
+        return;
+    }
+
+    window.location.href = remaining[0].url;
+
+    if (remaining.length > 1) {
+        localStorage.setItem(
+            PRINT_INTENT_QUEUE,
+            JSON.stringify(remaining.slice(1).map((intent) => intent.url)),
+        );
+    }
+}
+
 async function submitOrder(withPayment) {
     if (!cart.size) {
         toast('Keranjang masih kosong.', 'danger');
@@ -619,6 +788,7 @@ async function submitOrder(withPayment) {
             note: line.note || null,
         })),
         pay: withPayment,
+        print_receipt: !withPayment,
         method: withPayment ? payState.method : null,
         cash_received: withPayment && payState.method === 'cash' ? readCash() : null,
     };
@@ -644,7 +814,20 @@ async function submitOrder(withPayment) {
             return;
         }
 
-        toast(data.message, 'success');
+toast(data.message, 'success');
+
+        if (data.printbridge?.jobs?.length && data.printbridge.transport === 'intent') {
+            sendPrintIntents(data.printbridge);
+        } else if (data.printbridge?.jobs?.length) {
+            sendPrintBridge(data.printbridge).then((result) => {
+                if (!result.ok) {
+                    toast(`PrintBridge gagal ${result.failed}/${result.total}: ${result.reason}`, 'danger');
+                }
+            });
+        } else {
+            window.naraRawbtPrint?.();
+        }
+
         cart.clear();
         idempotencyKey = window.crypto?.randomUUID ? window.crypto.randomUUID() : String(Date.now()) + Math.random();
         labelInput.value = '';

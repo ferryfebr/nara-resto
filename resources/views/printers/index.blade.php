@@ -10,10 +10,15 @@
 
     <div class="mt-4 flex items-center justify-between gap-3">
         <p class="text-[13px] text-ink-soft">Worker cetak mengirim job ke printer LAN di port 9100. Printer kasir Bluetooth dicetak dari tablet via RawBT.</p>
-        <form method="POST" action="{{ route('printers.refresh') }}">
-            @csrf
-            <button type="submit" class="btn btn-secondary btn-sm"><x-icon name="check" :size="15" /> Cek status printer</button>
-        </form>
+        <div class="flex items-center gap-2">
+            @if (config('printing.bridge.enabled'))
+                <a href="{{ route('printbridge.test') }}" class="btn btn-secondary btn-sm">Test PrintBridge</a>
+            @endif
+            <form method="POST" action="{{ route('printers.refresh') }}">
+                @csrf
+                <button type="submit" class="btn btn-secondary btn-sm"><x-icon name="check" :size="15" /> Cek status printer</button>
+            </form>
+        </div>
     </div>
 
     <div class="mt-5 grid gap-3 sm:grid-cols-2">

@@ -29,8 +29,8 @@ class PosOrderTest extends TestCase
     {
         parent::setUp();
 
-        Printer::create(['name' => 'Printer Kasir', 'station' => 'cashier', 'ip' => '192.168.1.10']);
-        Printer::create(['name' => 'Printer Dapur', 'station' => 'kitchen', 'ip' => '192.168.1.11']);
+        Printer::create(['name' => 'Printer Kasir', 'station' => 'cashier', 'ip' => '192.168.1.10', 'paper_width_mm' => 58]);
+        Printer::create(['name' => 'Printer Dapur', 'station' => 'kitchen', 'ip' => '192.168.1.11', 'paper_width_mm' => 80]);
 
         $foodCategory = Category::create(['name' => 'Makanan']);
         $drinkCategory = Category::create(['name' => 'Minuman']);
@@ -146,6 +146,43 @@ class PosOrderTest extends TestCase
 
         $this->assertSame($before + 1, $order->printJobs()->where('type', 'receipt')->count());
         $this->assertDatabaseHas('print_jobs', ['type' => 'receipt', 'is_reprint' => true, 'status' => 'pending']);
+    }
+
+    public function test_printbridge_mengirim_struk_kasir_dan_tiket_dapur(): void
+    {
+        config([
+            'printing.bridge.enabled' => true,
+            'printing.bridge.url' => 'http://127.0.0.1:40213',
+            'printing.bridge.cashier_printer' => 'Kasir',
+            'printing.bridge.kitchen_printer' => 'Dapur',
+            'printing.bridge.raw_content_type' => 'application/octet-stream',
+            'printing.bridge.route' => 'format',
+            'printing.bridge.transport' => 'intent',
+            'printing.bridge.cashier_package' => 'ru.a402d.rawbtprinter',
+            'printing.bridge.kitchen_package' => 'hr.exebot.printbridge',
+        ]);
+
+        $response = $this->actingAs($this->kasir)->postJson('/pos/order', [
+            'idempotency_key' => 'key-printbridge',
+            'type' => 'takeaway',
+            'pay' => true,
+            'method' => 'cash',
+            'cash_received' => 50000,
+            'items' => [['menu_item_id' => $this->food->id, 'qty' => 1]],
+        ])->assertOk();
+
+        $response->assertJsonPath('printbridge.url', 'http://127.0.0.1:40213');
+        $response->assertJsonPath('printbridge.route', 'format');
+        $response->assertJsonPath('printbridge.transport', 'intent');
+        $response->assertJsonPath('printbridge.content_type', 'application/octet-stream');
+        $response->assertJsonCount(2, 'printbridge.jobs');
+        $response->assertJsonFragment(['station' => 'cashier', 'printer' => 'Kasir', 'format' => '58']);
+        $response->assertJsonFragment(['station' => 'kitchen', 'printer' => 'Dapur', 'format' => '80']);
+
+        foreach ($response->json('printbridge.jobs') as $job) {
+            $this->assertNotEmpty($job['payload']);
+            $this->assertNotEmpty($job['uuid']);
+        }
     }
 
     public function test_nama_pelanggan_tersimpan_pada_order(): void

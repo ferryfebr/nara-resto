@@ -256,7 +256,7 @@
     "src": "node_modules/@fontsource/playfair-display/files/playfair-display-vietnamese-600-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DBwV_Ooh.css",
+    "file": "assets/app-CLfCo34u.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -265,7 +265,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DfNUd8KJ.js",
+    "file": "assets/app-CNoiB-bG.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -346,7 +346,7 @@
     "isEntry": true
   },
   "resources/js/pos.js": {
-    "file": "assets/pos-DDOk_0qI.js",
+    "file": "assets/pos-nJ4nw0yR.js",
     "name": "pos",
     "src": "resources/js/pos.js",
     "isEntry": true

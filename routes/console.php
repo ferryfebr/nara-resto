@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('nara:autoclean')->hourly()->withoutOverlapping();
+Schedule::command('print:work --once')->everyMinute()->withoutOverlapping();

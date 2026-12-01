@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Nara POS')</title>
+    @auth
+        @if (! config('printing.bridge.enabled'))
+            <script>
+                window.__naraRawbt = {
+                    pull: @json(route('print.rawbt.pull')),
+                    ackBase: @json(url('/print/rawbt')),
+                };
+            </script>
+        @endif
+    @endauth
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full bg-paper">

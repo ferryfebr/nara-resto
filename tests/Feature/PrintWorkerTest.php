@@ -103,11 +103,48 @@ class PrintWorkerTest extends TestCase
             'is_cashier_bluetooth' => true,
         ]);
 
-        $job = (new PrintService)->createTestJob($printer);
+        $job = app(PrintService::class)->createTestJob($printer);
 
         $this->assertSame('pending', $job->status);
         $this->assertSame($printer->id, $job->printer_id);
         $this->assertTrue($printer->fresh()->isCashier());
+    }
+
+    public function test_worker_tidak_mengklaim_job_printer_bluetooth(): void
+    {
+        $bluetooth = Printer::create([
+            'name' => 'Printer Kasir',
+            'station' => 'cashier',
+            'ip' => 'bt',
+            'is_cashier_bluetooth' => true,
+        ]);
+
+        $job = PrintJob::create([
+            'uuid' => (string) Str::uuid(),
+            'printer_id' => $bluetooth->id,
+            'type' => 'receipt',
+            'payload' => base64_encode("struk\n"),
+            'status' => 'pending',
+            'next_attempt_at' => now()->subMinute(),
+            'dedupe_key' => 'receipt:'.Str::uuid(),
+        ]);
+
+        $claimed = (new PrintWorker(new PrinterTransport))->claimDue('cli:test');
+
+        $this->assertCount(0, $claimed);
+        $this->assertSame('pending', $job->fresh()->status);
+    }
+
+    public function test_bridge_mode_tidak_mengklaim_job_lan(): void
+    {
+        config(['printing.bridge.enabled' => true]);
+
+        $job = $this->job();
+
+        $claimed = (new PrintWorker(new PrinterTransport))->claimDue('cli:test');
+
+        $this->assertCount(0, $claimed);
+        $this->assertSame('pending', $job->fresh()->status);
     }
 
     public function test_formatter_kitchen_tanpa_harga_dan_receipt_ada_harga(): void

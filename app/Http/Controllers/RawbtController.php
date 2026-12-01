@@ -7,6 +7,7 @@ use App\Models\PrintJob;
 use App\Services\PrintWorker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Bridge untuk tablet kasir yang memakai aplikasi RawBT (Bluetooth) atau
@@ -23,22 +24,37 @@ class RawbtController extends Controller
     public function pull(Request $request): JsonResponse
     {
         $printer = Printer::cashier();
-        if (! $printer) {
-            return response()->json(['error' => 'Printer kasir belum dikonfigurasi.'], 422);
+        if (! $printer || ! $printer->is_cashier_bluetooth) {
+            return response()->json(['printer' => null, 'jobs' => []]);
         }
 
-        $jobs = PrintJob::query()
-            ->where('printer_id', $printer->id)
-            ->whereIn('type', ['receipt', 'test'])
-            ->where('status', 'pending')
-            ->whereNotNull('payload')
-            ->where(function ($q) {
-                $q->whereNull('next_attempt_at')
-                    ->orWhere('next_attempt_at', '<=', now());
-            })
-            ->orderBy('id')
-            ->limit(10)
-            ->get();
+        $this->worker->releaseExpired();
+
+        $jobs = DB::transaction(function () use ($printer) {
+            $jobs = PrintJob::query()
+                ->where('printer_id', $printer->id)
+                ->whereIn('type', ['receipt', 'test'])
+                ->where('status', 'pending')
+                ->whereNotNull('payload')
+                ->where(function ($q) {
+                    $q->whereNull('next_attempt_at')
+                        ->orWhere('next_attempt_at', '<=', now());
+                })
+                ->orderBy('id')
+                ->limit(1)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($jobs as $job) {
+                $job->update([
+                    'status' => 'claimed',
+                    'claimed_by' => 'rawbt',
+                    'lease_expires_at' => now()->addSeconds(PrintWorker::LEASE_SECONDS),
+                ]);
+            }
+
+            return $jobs;
+        });
 
         return response()->json([
             'printer' => [

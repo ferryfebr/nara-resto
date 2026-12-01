@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
  */
 class PrintService
 {
+    public function __construct(private readonly PrintWorker $worker) {}
+
     public function createKitchenJobs(Order $order, int $batchNo = 1, string $type = 'kitchen'): int
     {
         $printer = Printer::kitchen() ?? Printer::cashier();
@@ -30,7 +32,7 @@ class PrintService
             return 0;
         }
 
-        PrintJob::firstOrCreate(
+        $job = PrintJob::firstOrCreate(
             ['dedupe_key' => "order:{$order->id}:batch:{$batchNo}:printer:{$printer->id}:{$type}"],
             [
                 'uuid' => (string) Str::uuid(),
@@ -44,10 +46,12 @@ class PrintService
             ]
         );
 
+        $this->dispatchLan($job);
+
         return 0;
     }
 
-    public function createReceiptJob(Order $order, ?Printer $printer = null, bool $copy = false): ?PrintJob
+    public function createReceiptJob(Order $order, ?Printer $printer = null, bool $copy = false, string $kind = 'receipt'): ?PrintJob
     {
         $printer ??= Printer::cashier();
         if (! $printer) {
@@ -56,20 +60,27 @@ class PrintService
 
         $order->loadMissing(['items', 'payments', 'cashier']);
         $payload = PrintFormatter::for($printer)->receipt($order, $order->items, $order->payments, $copy);
-        $suffix = $copy ? ':copy:'.Str::uuid() : ':receipt';
+        $suffix = $copy ? ':copy:'.Str::uuid() : ':'.$kind;
+        $dedupeKey = "order:{$order->id}{$suffix}";
 
-        return PrintJob::create([
-            'uuid' => (string) Str::uuid(),
-            'order_id' => $order->id,
-            'printer_id' => $printer->id,
-            'type' => 'receipt',
-            'batch_no' => 1,
-            'payload' => $payload,
-            'status' => 'pending',
-            'next_attempt_at' => now(),
-            'is_reprint' => $copy,
-            'dedupe_key' => "order:{$order->id}{$suffix}",
-        ]);
+        $job = PrintJob::firstOrCreate(
+            ['dedupe_key' => $dedupeKey],
+            [
+                'uuid' => (string) Str::uuid(),
+                'order_id' => $order->id,
+                'printer_id' => $printer->id,
+                'type' => 'receipt',
+                'batch_no' => 1,
+                'payload' => $payload,
+                'status' => 'pending',
+                'next_attempt_at' => now(),
+                'is_reprint' => $copy,
+            ]
+        );
+
+        $this->dispatchLan($job);
+
+        return $job;
     }
 
     public function createVoidJobs(Order $order): void
@@ -86,7 +97,7 @@ class PrintService
             return;
         }
 
-        PrintJob::create([
+        $job = PrintJob::create([
             'uuid' => (string) Str::uuid(),
             'order_id' => $order->id,
             'printer_id' => $printer->id,
@@ -97,6 +108,34 @@ class PrintService
             'next_attempt_at' => now(),
             'dedupe_key' => "order:{$order->id}:void:printer:{$printer->id}:".Str::uuid(),
         ]);
+
+        $this->dispatchLan($job);
+    }
+
+    /**
+     * Printer LAN dicetak server setelah response; job Bluetooth menunggu tarikan RawBT.
+     */
+    private function dispatchLan(PrintJob $job): void
+    {
+        if (! $job->wasRecentlyCreated || app()->runningUnitTests()) {
+            return;
+        }
+
+        if (config('printing.bridge.enabled') || ! config('printing.lan_from_server')) {
+            return;
+        }
+
+        $job->loadMissing('printer');
+        if (! $job->printer || $job->printer->is_cashier_bluetooth) {
+            return;
+        }
+
+        app()->terminating(function () use ($job) {
+            $fresh = PrintJob::find($job->id);
+            if ($fresh && $fresh->status === 'pending') {
+                $this->worker->process($fresh);
+            }
+        });
     }
 
     public function createTestJob(Printer $printer): PrintJob
